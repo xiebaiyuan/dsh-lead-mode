@@ -30,7 +30,7 @@ dsh plugin --profile <你的 profile 名> add @deepseek-ai/dsh-experimental-agen
 
 其中 `0.2.2-rc.1` 是老一代最后发布的宿主线，实际安装请按 `dsh --version` 的输出替换版本号。
 
-- **新一代宿主（`>= 0.2.2-rc.3`）**：不再使用上述 profile 包。Team 插件随 base 与 web 组合下发，会话里默认关闭，开关在「模型与推理等级」菜单里，叫**「开启智能体团队协作」**（较早预览版叫「使用智能体团队」）。`@deepseek-ai/dsh-experimental-agent-team-profile` 已进入官方的 `RETIRED_BUNDLES`，新宿主上不要安装。
+- **新一代宿主（本插件 0.3.0 要求 `^0.2.3-alpha.3`）**：不再使用上述 profile 包。Team 插件随 base 与 web 组合下发，会话里默认关闭，开关在「模型与推理等级」菜单里，叫**「开启智能体团队协作」**（较早预览版叫「使用智能体团队」）。`@deepseek-ai/dsh-experimental-agent-team-profile` 已进入官方的 `RETIRED_BUNDLES`，新宿主上不要安装。
 
 由于官方预置的 system prompt 里没有任何提示告诉模型「当前会话缺 Team 工具，应当请用户先去打开」，结果往往变成两种误操作：模型硬着头皮用 `subagent` 顶替团队成员，或者自己在单个上下文里串行干完。两种都没用上团队协作，用户也不知道问题出在哪一步。
 
@@ -40,11 +40,11 @@ dsh plugin --profile <你的 profile 名> add @deepseek-ai/dsh-experimental-agen
 
 ### 1. 两个预置：`lead-ptc` 与 `lead-cordis`
 
-`cordis.patch.yml` 插入两行 `@deepseek-ai/dsh-agent-preset`：一行按字段照抄官方 `ptc`（24 行），另一行照抄官方 `cordis`（创造，23 行）。两者都只替换 `persona.config.prefix`（`lead-cordis` 另有 `customSkillDirs` 的省略，原因见 [design.md](design.md)）。
+`cordis.patch.yml` 插入两行 `@deepseek-ai/dsh-agent-preset`：一行按字段照抄官方 `ptc`（24 行），另一行照抄官方 `cordis`（创造，23 行）。两处必要改动只有两条：`skill-filesystem` 去掉 `customSkillDirs`，`tool-subagent` 加 `agentPreset`（`ptc` / `cordis`）。persona 与官方英文基线逐字相同，不是差异项（原因见 [design.md](design.md)）。
 
 拆成两个预置是因为 Lead 只改变工作方法，不增减能力面：PTC 会话与创造会话的工具集本来就不同，强行合二为一等于替用户做能力取舍。
 
-共用一段 475 字的 persona prefix，分成六小段常驻在 `DEPLOYMENT_PERSONA_PREFIX`（每轮模型一定可见）：
+除预置之外，另有一段 475 字的常驻 Lead 指令（`LEAD_ROLE_SECTION`），分六小段由 `ctx.systemPrompt.section` 注册为 `lead-mode:role`、`order: 610`，只对 `lead-*` 根会话注入（每轮模型一定可见）：
 
 1. **角色与判级边界**：只做决策、拆活与派活，调查和验收全派成员，结论自己判断并汇报；先保主目标、枝节记遗留，判据具体且返工不自己补位。
 2. **加载工作法 skill**：派活前先读 `lead-mode` skill，获取两代差异、上下文策略、挑模型、任务板、写作用域、并行、验收、自规划与闭环、长程止损与难度升级细则。
@@ -53,7 +53,7 @@ dsh plugin --profile <你的 profile 名> add @deepseek-ai/dsh-experimental-agen
 5. **开局核对 Team 状态**：PTC 查 SDK 块、native 查工具清单是否有 `team_task_*`；缺失立即停手并请用户敲 `/lead-mode`，不单干也不拿 `subagent` 顶替成员。
 6. **工作日志约定**：要求成员第一步先建 `.scratch/<effort>/worklog-<mate>.md`，收尾前补完最后一轮。
 
-字数上限放宽到 479 字（达到 480 报错），用于给规则留出清晰边界，而把工具参数、安装命令与长程细节全部留在按需加载的 skill 和参考文档中，避免常驻上下文膨胀。
+这段常驻指令的字数上限是 479 字（达到 480 报错，`scripts/check-patch.mjs` 与 `test/preset.test.mjs` 各查一次），用于给规则留出清晰边界，而把工具参数、安装命令与长程细节全部留在按需加载的 skill 和参考文档中，避免常驻上下文膨胀。persona 本身保持官方英文基线，一行（`ptc`）或两行折叠（`cordis`），不再塞中文指令。
 
 `test/preset.test.mjs` 会对照官方预置 fixture 逐字段校验：除豁免行外，行 id 集合与字段必须完全一致。
 
@@ -76,7 +76,7 @@ dsh plugin --profile <你的 profile 名> add @deepseek-ai/dsh-experimental-agen
 | `alpha` | `0.2.2-alpha.3` | 0.2.2 线早期预览 |
 | `next` | `0.2.2-rc.1` | 匹配 0.2.2 老一代宿主 |
 
-如果不写版本号，npm 默认拉取 `latest`（`0.1.5-alpha.2`），装到 0.2.2 宿主上挂不起来。因此本插件所有面向老宿主的安装命令都锁定了 `@0.2.2-rc.1`，并由 `test/preset.test.mjs` 与 `test/smoke.test.mjs` 守住这串版本号不被误删。同时实际安装版本必须与 `dsh --version` 一致。新一代宿主已不再使用这个包，本节仅适用于老一代宿主。
+如果不写版本号，npm 默认拉取 `latest`（`0.1.5-alpha.2`），装到 0.2.2 宿主上挂不起来。因此本插件所有面向老宿主的安装命令都锁定了 `@0.2.2-rc.1`，并由 `test/preset.test.mjs` 与 `test/smoke.test.mjs` 守住这串版本号不被误删。同时实际安装版本必须与 `dsh --version` 一致。新一代宿主已不再使用这个包：本插件 0.3.0 只接受 `^0.2.3-alpha.3` 宿主，本节仅保留给老一代宿主参照。
 
 以下对照数据是在 `0.2.1-rc.3` 宿主线上实测保留的证据，当前 `0.2.2-rc.1` 包结构与它相同（同样未写 `engines.dsh`，peer 里同样只列 `cordis`，且精确锁定 `dsh-*` peer）。
 
@@ -111,7 +111,7 @@ DSH 在装插件前会读 manifest 做预检（`dsh-plugin-manager/lib/index.js`
 
 ### 本插件如何避免错装
 
-本插件在 `package.json` 中显式声明了 `engines.dsh: ">=0.2.2-rc.3"`，宿主预检会严格校验目标宿主版本，不兼容时会直接拒绝安装，不会静默装错。
+本插件在 `package.json` 中显式声明了 `engines.dsh: "^0.2.3-alpha.3"` 与 `engines.node: ">=24.22.3"`，宿主预检会校验 `engines.dsh`，不兼容时会直接拒绝安装，不会静默装错。
 
 ## 为什么插件不捆绑 Team 运行时
 

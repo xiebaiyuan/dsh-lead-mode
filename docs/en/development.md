@@ -41,7 +41,7 @@ node scripts/validate-names.mjs --manifest ./dsh-plugin.naming.json
 node scripts/check-patch.mjs
 ```
 
-Note: `node --test test` works only on Node 22+; keep `test/*.test.mjs` glob expansion for Node 20 compatibility. CI runs both Node 20 and Node 22 and asserts that `docs/`, `test/`, `.github/`, `scripts/`, and `references/` are excluded from `npm pack`.
+Note: `node --test test` does not work on Node 24 — it fails with `Cannot find module '/…/test'` because the directory is resolved as a module path; only Node 26 accepts a directory and recurses. `package.json` therefore keeps the `test/*.test.mjs` glob expansion. CI runs Node 24 and Node 26 and asserts that `docs/`, `test/`, `.github/`, `scripts/`, and `references/` are excluded from `npm pack`.
 
 ## Releasing a new version
 

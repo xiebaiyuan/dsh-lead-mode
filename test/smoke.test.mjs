@@ -39,7 +39,8 @@ function makeCtx({ services = {} } = {}) {
   const warnings = []
   const disposers = []
   const pending = []
-  const registered = { skills: [], commands: [] }
+  const listeners = new Map()
+  const registered = { skills: [], commands: [], sections: [] }
   const state = { services: { ...services } }
 
   const logger = {
@@ -49,25 +50,46 @@ function makeCtx({ services = {} } = {}) {
   }
 
   function attach() {
+    for (const [key, value] of Object.entries(state.services)) {
+      if (value !== undefined) ctx[key] = value
+      else delete ctx[key]
+    }
     if (state.services.skills !== undefined) {
+      const customRegister = state.services.skills.register
       ctx.skills = {
+        ...state.services.skills,
         register: (definition) => {
           registered.skills.push(definition)
-          return Promise.resolve()
+          return customRegister ? customRegister(definition) : Promise.resolve()
         },
       }
     } else {
       delete ctx.skills
     }
     if (state.services.commands !== undefined) {
+      const customRegister = state.services.commands.register
       ctx.commands = {
+        ...state.services.commands,
         register: (definition) => {
           registered.commands.push(definition)
-          return undefined
+          return customRegister ? customRegister(definition) : undefined
         },
       }
     } else {
       delete ctx.commands
+    }
+    if (state.services.systemPrompt !== undefined) {
+      const customSection = state.services.systemPrompt.section
+      ctx.systemPrompt = {
+        getSectionOrder: (name) => ({ TEAM_POLICY: 600 }[name] ?? 0),
+        ...state.services.systemPrompt,
+        section: (definition) => {
+          registered.sections.push(definition)
+          return customSection ? customSection(definition) : () => {}
+        },
+      }
+    } else {
+      delete ctx.systemPrompt
     }
   }
 
@@ -75,6 +97,16 @@ function makeCtx({ services = {} } = {}) {
     logger,
     get(name) {
       return state.services[name]
+    },
+    on(event, listener) {
+      const list = listeners.get(event) ?? []
+      list.push(listener)
+      listeners.set(event, list)
+      return () => {
+        const current = listeners.get(event) ?? []
+        const idx = current.indexOf(listener)
+        if (idx >= 0) current.splice(idx, 1)
+      }
     },
     inject(names, callback) {
       const ready = names.every((name) => state.services[name] !== undefined)
@@ -101,6 +133,10 @@ function makeCtx({ services = {} } = {}) {
     registered,
     disposers,
     pending,
+    async emit(event, ...args) {
+      const list = listeners.get(event) ?? []
+      for (const listener of list) await listener(...args)
+    },
     /** 补一个服务，返回是否真的让某条 pending 注入变就绪。 */
     provide(name, value) {
       state.services[name] = value
@@ -1470,4 +1506,167 @@ test('long-horizon.md、SKILL.md 与 GLOSSARY.md 锁定并行先返豁免、crea
   for (const token of ['获确认或放权后', '阶段路线图简表']) {
     assert.ok(anchorTerm.includes(token), `GLOSSARY.md 目标宪章词条必须包含 ${token}`)
   }
+})
+
+// ---------------------------------------------------------------------------
+// 0.3.0 DSH 0.2.3-alpha.3 融合测试锁：
+// 自动开 Team、lead-mode:role 按预设与根/子分流、元数据与 alpha skill 口径。
+// ---------------------------------------------------------------------------
+
+test('选 lead-ptc / lead-cordis 创建根会话或空白切入时自动开启官方 Team，官方预设与子代理不触发', async () => {
+  const plugin = await loadPlugin()
+  const enabledCalls = []
+  const enabledAgents = new Set()
+  const liveAgents = new Map()
+  const presetByCtx = new WeakMap()
+
+  function makeAgent(id, preset, { origin = 'interactive', parent } = {}) {
+    const agentCtx = {}
+    if (preset !== undefined) presetByCtx.set(agentCtx, preset)
+    const agent = {
+      id,
+      ctx: agentCtx,
+      session: { id, header: { origin } },
+      _parent: parent,
+    }
+    liveAgents.set(id, agent)
+    return agent
+  }
+
+  const fake = makeCtx({
+    services: {
+      skills: {},
+      commands: {},
+      agents: { get: (id) => liveAgents.get(id) },
+      subagents: { namesOf: (agent) => ({ self: agent.id, parent: agent._parent }) },
+      agentPresets: {
+        list: async () => [{ id: 'lead-ptc' }, { id: 'lead-cordis' }],
+        composedPreset: (agentCtx) => presetByCtx.get(agentCtx),
+      },
+      agentTeams: {
+        isEnabled: (agent) => enabledAgents.has(agent.id),
+        setEnabled: async (agent, value) => {
+          enabledCalls.push({ id: agent.id, value })
+          if (value) enabledAgents.add(agent.id)
+          else enabledAgents.delete(agent.id)
+        },
+      },
+    },
+  })
+
+  plugin.apply(fake.ctx)
+
+  const leadRoot = makeAgent('s-lead-ptc', 'lead-ptc')
+  await fake.emit('agent/created', { agent: leadRoot, source: 'startup' })
+  assert.deepEqual(enabledCalls, [{ id: 's-lead-ptc', value: true }], 'lead-ptc 根会话启动应自动开启 Team')
+
+  // 恢复或子代理不触发
+  const resumedLead = makeAgent('s-resume', 'lead-cordis')
+  await fake.emit('agent/created', { agent: resumedLead, source: 'resume' })
+  const childAgent = makeAgent('s-child', 'lead-ptc', { origin: 'subagent', parent: 'lead' })
+  await fake.emit('agent/created', { agent: childAgent, source: 'startup' })
+  const officialRoot = makeAgent('s-official', 'ptc')
+  await fake.emit('agent/created', { agent: officialRoot, source: 'startup' })
+  assert.equal(enabledCalls.length, 1, 'resume、子代理与官方预设不应触发 setEnabled')
+
+  // 空白会话通过 agent-preset/selected 切入 lead-cordis 应自动开启 Team
+  const blankSwitch = makeAgent('s-blank', 'standard')
+  await fake.emit('agent-preset/selected', 's-blank', 'ptc')
+  assert.equal(enabledCalls.length, 1, '切到官方 ptc 不应触发 setEnabled')
+  await fake.emit('agent-preset/selected', 's-blank', 'lead-cordis')
+  assert.deepEqual(enabledCalls.slice(1), [{ id: 's-blank', value: true }], '空白会话切入 lead-cordis 应自动开启 Team')
+
+  // 已开启时不重复调用
+  await fake.emit('agent-preset/selected', 's-blank', 'lead-ptc')
+  assert.equal(enabledCalls.length, 2, 'Team 已开启时不重复调用 setEnabled')
+})
+
+test('systemPrompt.section(lead-mode:role) 仅在 lead-* 预设下生效，并按根/子分流', async () => {
+  const plugin = await loadPlugin()
+  const presetByCtx = new WeakMap()
+
+  function makeAgent(id, preset, { origin = 'interactive', parent, throwNames = false } = {}) {
+    const agentCtx = {}
+    if (preset !== undefined) presetByCtx.set(agentCtx, preset)
+    return {
+      id,
+      ctx: agentCtx,
+      session: { id, header: { origin } },
+      _parent: parent,
+      _throwNames: throwNames,
+    }
+  }
+
+  const fake = makeCtx({
+    services: {
+      skills: {},
+      commands: {},
+      systemPrompt: {},
+      subagents: {
+        namesOf: (agent) => {
+          if (agent._throwNames) throw new Error('UNAUTHORIZED')
+          return { self: agent.id, parent: agent._parent }
+        },
+      },
+      agentPresets: {
+        list: async () => [{ id: 'lead-ptc' }, { id: 'lead-cordis' }],
+        composedPreset: (agentCtx) => presetByCtx.get(agentCtx),
+      },
+      agentTeams: { isEnabled: () => true, setEnabled: async () => {} },
+    },
+  })
+
+  plugin.apply(fake.ctx)
+  assert.equal(fake.registered.sections.length, 1, '应注册 1 个 lead-mode:role prompt section')
+  const sec = fake.registered.sections[0]
+  assert.equal(sec.name, 'lead-mode:role')
+  assert.equal(sec.order, 610, 'order 应在 TEAM_POLICY (600) 之后')
+  assert.ok(typeof sec.retirement === 'string' && sec.retirement.length > 0)
+
+  assert.equal(sec.text({}), '', '无 agent 时不输出')
+  assert.equal(sec.text({ agent: makeAgent('a-std', 'standard') }), '', '官方 standard 预设不受影响')
+  assert.equal(sec.text({ agent: makeAgent('a-ptc', 'ptc') }), '', '官方 ptc 预设不受影响')
+  assert.equal(sec.text({ agent: makeAgent('a-lead', 'lead-ptc') }), plugin.LEAD_ROLE_SECTION, 'lead-ptc 根应收到 Lead 指挥指令')
+  assert.equal(sec.text({ agent: makeAgent('a-lead2', 'lead-cordis') }), plugin.LEAD_ROLE_SECTION, 'lead-cordis 根应收到 Lead 指挥指令')
+
+  const forkedChildText = sec.text({ agent: makeAgent('a-fork', 'lead-ptc', { origin: 'subagent', parent: 'lead' }) })
+  assert.equal(forkedChildText, plugin.TEAMMATE_CLOSING_SECTION, 'fork 子代理只应收到成员收尾契约')
+  assert.ok(!forkedChildText.includes('不自己写代码'), '子代理绝不能收到 Lead 禁写代码人设')
+
+  const erroredLineageText = sec.text({ agent: makeAgent('a-err', 'lead-ptc', { throwNames: true }) })
+  assert.equal(erroredLineageText, plugin.TEAMMATE_CLOSING_SECTION, '血缘查询抛错时保守降级为成员契约')
+})
+
+test('package.json、locale 与 icon 元数据满足 DSH 0.2.3-alpha.3 契约', async () => {
+  const pkg = JSON.parse(await readFile(resolve(repoRoot, 'package.json'), 'utf8'))
+  assert.equal(pkg.version, '0.3.0')
+  assert.equal(pkg.engines?.dsh, '^0.2.3-alpha.3')
+  assert.equal(pkg.engines?.node, '>=24.22.3')
+  assert.equal(pkg.exports?.['./locale/*.json'], './locale/*.json')
+  assert.equal(pkg.exports?.['./icon'], './assets/icon.svg')
+
+  for (const lang of ['zh', 'en']) {
+    const loc = JSON.parse(await readFile(resolve(repoRoot, `locale/${lang}.json`), 'utf8'))
+    assert.ok(typeof loc.meta?.title === 'string' && loc.meta.title.length > 0, `locale/${lang}.json 缺少 meta.title`)
+    assert.ok(typeof loc.meta?.description === 'string' && loc.meta.description.length > 0, `locale/${lang}.json 缺少 meta.description`)
+  }
+  const iconBytes = await readFile(resolve(repoRoot, 'assets/icon.svg'))
+  assert.ok(iconBytes.length > 0 && iconBytes.length < 256 * 1024, 'icon.svg 必须存在且小于 256 KiB')
+})
+
+test('skills 文案与参考已对齐 0.2.3-alpha.3 实测语义', async () => {
+  const ptcCalls = await readFile(resolve(repoRoot, 'skills/lead-mode/references/ptc-calls.md'), 'utf8')
+  assert.ok(ptcCalls.includes('scoped-repl'), 'ptc-calls.md 须说明 scoped-repl')
+  assert.ok(!/return await tools\./.test(ptcCalls), 'ptc-calls.md 不得再写顶层 return await')
+
+  const memberModels = await readFile(resolve(repoRoot, 'skills/lead-mode/references/member-models.md'), 'utf8')
+  assert.ok(memberModels.includes('defaultModel'), 'member-models.md 须说明 defaultModel')
+  assert.ok(memberModels.includes('实时读取'), 'member-models.md 须说明实时读取设置')
+
+  const { body } = await readSkillBody()
+  assert.ok(body.includes('{ running, limit, agents }'), 'SKILL.md 须说明 list_agents 返回 { running, limit, agents }')
+  assert.ok(body.includes('enter_worktree'), 'SKILL.md 须说明可选的 enter_worktree 隔离')
+
+  const digest = await readFile(resolve(repoRoot, 'skills/team-digest/SKILL.md'), 'utf8')
+  assert.ok(digest.includes('{ running, limit, agents }'), 'team-digest 须同步 list_agents 容量结构')
 })

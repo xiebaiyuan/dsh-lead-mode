@@ -7,9 +7,9 @@
 给 DeepSeek Harness（DSH）加上 Lead 工作法：模型只做判断、拆活、派活与讲结论，查证、写代码与独立验收交给成员。工具官方给，方法这里补。
 
 [![npm 版本](https://img.shields.io/npm/v/dsh-lead-mode?color=4D6BFE)](https://www.npmjs.com/package/dsh-lead-mode)
-[![dsh 版本](https://img.shields.io/badge/dsh-%3E%3D0.2.2--rc.3-4D6BFE)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/package.json)
+[![dsh 版本](https://img.shields.io/badge/dsh-%5E0.2.3--alpha.3-4D6BFE)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/package.json)
 [![许可](https://img.shields.io/badge/license-MIT-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/LICENSE)
-[![测试](https://img.shields.io/badge/tests-64%20passing-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
+[![测试](https://img.shields.io/badge/tests-68%20passing-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
 [![下载量](https://img.shields.io/npm/dm/dsh-lead-mode)](https://www.npmjs.com/package/dsh-lead-mode)
 [![CI](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml/badge.svg)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
 
@@ -21,11 +21,11 @@
 
 ## 这是什么
 
-DSH（DeepSeek Harness）的 Lead 工作法插件。当前版本 `0.2.22`，要求宿主 `>= 0.2.2-rc.3`，MIT 许可。
+DSH（DeepSeek Harness）的 Lead 工作法插件。当前版本 `0.3.0`，要求宿主 `^0.2.3-alpha.3` 与 Node.js `>= 24.22.3`（`0.2.2` 旧版宿主请安装 `dsh-lead-mode@0.2.22`），MIT 许可。
 
 官方 Agent Teams 运行时只提供派活原语：老一代有 `spawn_teammate`、`send_message`、`team_task_*`；新一代用 `subagent` 建成员，保留 `send_message` 与 `team_task_*`，并由运行时自动投递收工通知，不需要 `wait_agent` 轮询。至于什么时候拆活、文件怎么隔离、怎么等齐、怎么独立验收、卡住何时止损，运行时不管。
 
-装上本插件后多出四样东西：两个预置（「Lead · PTC」「Lead · 创造」）、两个运行时 skill（`lead-mode`、`team-digest`）、一条 `/lead-mode` 自检命令和两层开场提示。官方预置一字不改，宿主行为也保持原样。
+装上本插件后多出四样东西：两个预置（「Lead · PTC」「Lead · 创造」）、两个运行时 skill（`lead-mode`、`team-digest`）、一条 `/lead-mode` 自检命令，以及一段仅注入 `lead-*` 根会话的常驻 Lead 指令。官方预置一字不改，宿主行为也保持原样。
 
 它和官方 Team 模式配合工作，不替代 Team 运行时。没开 Team 时，模型会停手并给出下一步操作，不会硬撑着自己干完。
 
@@ -35,9 +35,9 @@ DSH（DeepSeek Harness）的 Lead 工作法插件。当前版本 `0.2.22`，要�
 
 本插件做三件事：
 
-1. **两个不减能力的预置**：除 persona 外，其余插件行逐行镜像官方 `ptc`（24 行）和 `cordis`（23 行），工具集一点不少。
+1. **两个不减能力的预置**：其余插件行逐行镜像官方 `ptc`（24 行）和 `cordis`（23 行），只动两处：`skill-filesystem` 去掉 `customSkillDirs`、`tool-subagent` 加 `agentPreset`。persona 与官方英文基线逐字相同，工具集一点不少。
 2. **可执行的团队工作法**：两个 skill 把主目标判级、写作用域隔离、共享任务板、独立验收、长程止损和团队汇总写进固定流程。
-3. **带下一步指引的自检**：一条 `/lead-mode` 命令加两层开场提示，缺 Team 时让模型停手，并直接报出要开的开关或可粘贴的安装命令。
+3. **带下一步指引的自检**：一条 `/lead-mode` 命令，加上 `system prompt` 第 `order 610` 段那段常驻 Lead 指令（仅 `lead-*` 根会话），缺 Team 时让模型停手，命令直接报出要开的开关或可粘贴的安装命令。
 
 愿景：
 
@@ -62,7 +62,7 @@ dsh plugin --profile <你的 profile 名> add dsh-lead-mode
 ```
 
 2. **开启官方 Team 运行时。**
-   - **新一代宿主（`>= 0.2.2-rc.3`）**：打开会话右上「模型与推理等级」菜单里的**「开启智能体团队协作」**（旧版本叫「使用智能体团队」）。
+   - **新一代宿主（本版本要求 `^0.2.3-alpha.3`）**：打开会话右上「模型与推理等级」菜单里的**「开启智能体团队协作」**（旧版本叫「使用智能体团队」）。
    - **老一代宿主（`<= 0.2.2-rc.1`）**：菜单里没有这个开关，需安装官方 profile 包，并把版本号换成 `dsh --version` 的输出：
 
 ```bash
@@ -71,7 +71,7 @@ dsh plugin --profile <你的 profile 名> add @deepseek-ai/dsh-experimental-agen
 
 重启 dsh，在新会话预置列表里选择 **「Lead · PTC」** 或 **「Lead · 创造」**，输入 `/lead-mode` 检查依赖。返回 success 即可派活。
 
-不切换预置也能用：任何会话直接敲 `/skill lead-mode` 或 `/skill team-digest` 即可加载方法，只是 system prompt 里少了 persona 那段短指针。
+不切换预置也能用：任何会话直接敲 `/skill lead-mode` 或 `/skill team-digest` 即可加载方法，只是少了那段常驻 Lead 指令（它只对 `lead-*` 根会话生效）。
 
 ## 两个预置怎么选
 
@@ -79,11 +79,13 @@ Lead 只换工作法、不改能力面，因此两个预置各自镜像一个官
 
 | 预置 | 插件行数 | 官方基线 | 差异 |
 |---|---|---|---|
-| `lead-ptc` | 24 | 官方 `ptc`（逐字段复制） | 只换 persona |
-| `lead-cordis` | 23 | 官方 `cordis` / 创造（逐字段复制） | 换 persona，`skill-filesystem` 不带 `customSkillDirs` |
+| `lead-ptc` | 24 | 官方 `ptc`（`0.2.3-alpha.3`） | `tool-subagent` 设 `agentPreset: ptc`；`skill-filesystem` 不带 `customSkillDirs` |
+| `lead-cordis` | 23 | 官方 `cordis` / 创造（`0.2.3-alpha.3`） | `tool-subagent` 设 `agentPreset: cordis`；`skill-filesystem` 不带 `customSkillDirs` |
 
 - **选 `lead-ptc`**：适合写代码、跑命令、批量改文件与数据处理。PTC 下只有 `run_code` 能直调，其余工具在 TypeScript 代码里用 `tools.xxx()` 调用。
 - **选 `lead-cordis`**：工具可直调且带 `tool-cordis`，适合修改 DSH 本体或编写插件的会话（「创造」即 `cordis` 预置）。
+- **自动开启 Team 与成员人设隔离**：选中 `lead-ptc` 或 `lead-cordis` 后，宿主插件会自动为该根会话开启官方 Agent Teams；Lead 指令仅通过作用域 `lead-mode:role` 注入根 Agent，spawn 成员自动走官方 `ptc` / `cordis` 预置，`subagent_fork` 成员只拿极短收尾契约，不再收到「不自己写代码」的人设冲突。
+- **不用预置也能用**：官方 `standard` / `ptc` / `cordis` 原样不动，任何会话仍可直接敲 `/skill lead-mode` 或 `/skill team-digest` 加载方法。
 
 `lead-cordis` 故意不带 `customSkillDirs`：官方那条 `!!js` 表达式按 `cordis.patch.yml` 自身位置解析 `@deepseek-ai/dsh-agent-preset`，外部插件包在加载期解析不到宿主包会直接报错。代价是 `dsh-doc` skill 不在 `lead-cordis` 的文件系统 skill 目录中。
 
@@ -142,7 +144,7 @@ Team 开关是会话级的：模型与推理等级菜单里打开「开启智能
 | Lead 工作法 skill | `/skill lead-mode`（模型也会按需加载） | 不用管 |
 | 团队汇总 skill | `/skill team-digest`（收尾前自动触发） | 不用管 |
 | 依赖自检命令 | `/lead-mode` | 怀疑依赖没配齐时敲一下 |
-| 两层开场提示 | 写入 persona 与启动日志 | 自动触发 |
+| 常驻 Lead 指令 | `system prompt` 第 `order 610` 段（仅 `lead-*` 根会话） | 自动触发 |
 
 ### `lead-mode` 技能与五份按需参考
 
@@ -158,21 +160,21 @@ Team 开关是会话级的：模型与推理等级菜单里打开「开启智能
 | `tool-signatures.md` | 编写派活调用前 | 两代工具名与字段参数速查表 |
 | `long-horizon.md` | 跨模块或 `>= 2` 轮长程任务 | 先探路自规划与波次路线图、非终局不断链自闭环（含授权 `create_goal` 兜底）、`N/M` 进度账、分层验收（全量默认最多 2 次）、连续 2 轮无增长切更强模型 `fresh` 跑 1 轮再止损、Lead 压缩后三步重锚 |
 
-### `team-digest` 与常驻人设
+### `team-digest` 与常驻 Lead 指令
 
 - **`team-digest`**（[skills/team-digest/SKILL.md](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/skills/team-digest/SKILL.md)）：本轮有 `>= 2` 个成员或跨 `>= 2` 轮时，在 `reports/<YYYY-MM-DD>-<effort>.md` 汇总六块固定骨架，首行固定报告 `主目标：达成/部分达成/未达成（N/M）`。
 - **三组派活工具**：`subagent` / `subagent_fork`（老一代为 `spawn_teammate`）建成员，`send_message` 续聊与催办，`team_task_create` / `team_task_get` / `team_task_list` / `team_task_update` 管任务板。
-- **低上下文开销与零冲突**：两个预置共用同一段 475 字 persona，只在每轮锚定「先保主目标，枝节记遗留」、「自规划与闭环」与「长程止损」。全部注册均为只增不改；若同名 skill 或命令已存在，宿主先到先得，本插件自动让位。
+- **低上下文开销与零冲突**：两个预置的 persona 与官方英文基线逐字相同，Lead 指令单独走 `system prompt` 第 `order 610` 段（475 字，仅 `lead-*` 根会话），只在每轮锚定「先保主目标，枝节记遗留」、「自规划与闭环」与「长程止损」。全部注册均为只增不改；若同名 skill 或命令已存在，宿主先到先得，本插件自动让位。
 
 ## 兼容与限制
 
 | 项 | 说明 |
 |---|---|
-| 宿主与 Node | 要求 `dsh >= 0.2.2-rc.3`（`engines.dsh`），Node.js `>= 20` |
-| Agent Teams | 两代均支持，按运行时工具清单判断，不看版本号 |
+| 宿主与 Node | 要求 `dsh ^0.2.3-alpha.3`（`engines.dsh`），Node.js `>= 24.22.3`（`0.2.2` 旧宿主请用 `0.2.22`） |
+| Agent Teams | 两代均支持，按运行时工具清单判断；选 `lead-*` 预置自动开启官方 Team |
 | 预置适用面 | 镜像自 web-app 预置，只适用于桌面端与 Web profile |
-| 子智能体模型 | 宿主「子智能体 → 模型选择」默认关闭；关着时传 `provider/model` 会被拒，成员继承 Lead 路由；修改设置仅对新会话生效 |
-| 打断成员 | 新宿主默认关闭 `interrupt_agent`（`interrupt: false`），硬打断前需请用户开启 |
+| 子智能体模型 | 宿主「子智能体 → 模型选择」默认关闭；关着时未配置 `defaultModel` 跟随父路由，设了 `defaultModel` 时优先走 `defaultModel`；`0.2.3+` 修改设置实时生效 |
+| 打断成员 | 工具自身的 `interrupt` 参数默认是 `true`，但官方 `ptc`/`cordis` 基线与两个 `lead-*` 预置都显式写了 `interrupt: false`；硬打断前需请用户开启 |
 | 宿主零侵入 | `cordis.patch.yml` 只有三行 `insert`（插件本体 + 两个预置），不注册工具、不监听生命周期、不拦截请求，卸载即回收 |
 | 缺服务降级 | `skills`、`commands`、`agentTeams` 任一缺失时插件仍挂载，仅打 warning 并停用对应能力 |
 | 不代开 Team | 开会话开关或装老版本 profile 包都必须由用户显式执行 |

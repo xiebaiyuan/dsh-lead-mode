@@ -30,7 +30,7 @@ dsh plugin --profile <your profile> add @deepseek-ai/dsh-experimental-agent-team
 
 `0.2.2-rc.1` is the final released legacy host line; replace the version pin with the output of `dsh --version`.
 
-- **Newer hosts (`>= 0.2.2-rc.3`)**: Do not install the package above. Team plugins ship with the base and web bundles, controlled per session under **Models & Reasoning Level → Agent team collaboration** (labeled **Use agent team** on earlier previews). `@deepseek-ai/dsh-experimental-agent-team-profile` is in `RETIRED_BUNDLES` and should not be installed on newer hosts.
+- **Newer hosts (plugin 0.3.0 requires `^0.2.3-alpha.3`)**: Do not install the package above. Team plugins ship with the base and web bundles, controlled per session under **Models & Reasoning Level → Agent team collaboration** (labeled **Use agent team** on earlier previews). `@deepseek-ai/dsh-experimental-agent-team-profile` is in `RETIRED_BUNDLES` and should not be installed on newer hosts.
 
 Because official system prompts contain no instruction telling the model when Team tools are absent, models typically fall back to working serially in one context or misusing `subagent` as a teammate replacement—leaving the user unaware of which switch or package is missing.
 
@@ -40,11 +40,11 @@ Three additions, leaving host behavior untouched:
 
 ### 1. Two presets: `lead-ptc` and `lead-cordis`
 
-`cordis.patch.yml` inserts two `@deepseek-ai/dsh-agent-preset` entries: one copied field by field from official `ptc` (24 plugin rows) and one from official `cordis` / Create (23 plugin rows). Both replace only `persona.config.prefix` (`lead-cordis` also omits `customSkillDirs`; see [design.md](design.md)).
+`cordis.patch.yml` inserts two `@deepseek-ai/dsh-agent-preset` entries: one copied field by field from official `ptc` (24 plugin rows) and one from official `cordis` / Create (23 plugin rows). Only two changes are necessary: `skill-filesystem` drops `customSkillDirs`, and `tool-subagent` sets `agentPreset` (`ptc` / `cordis`). The persona stays identical to the official English baseline and is not a difference (see [design.md](design.md)).
 
 Two separate presets exist because Lead discipline changes workflow, not tool capabilities. Merging PTC and direct-tool (`cordis`) presets would force an unnecessary capability tradeoff.
 
-Both presets share an identical 475-character persona prefix injected into `DEPLOYMENT_PERSONA_PREFIX` across six short blocks:
+Separately from the presets, a 475-character standing Lead instruction (`LEAD_ROLE_SECTION`) is registered via `ctx.systemPrompt.section` as `lead-mode:role` at `order: 610`, injected only for `lead-*` root sessions. It has six short blocks visible to the model every turn:
 
 1. **Role & priority boundaries**: Decide, split, and delegate only; members handle all exploration and verification, and the Lead reports conclusions. Protect primary goals first, move side items to leftovers, require concrete criteria, and never patch rework directly.
 2. **Load the workflow skill**: Load `lead-mode` before delegating for generation rules, context handling, model selection, task board flow, write scopes, parallel dispatch, acceptance, self-planning & closed-loop drive, long-horizon stop-loss, and escalation.
@@ -53,7 +53,7 @@ Both presets share an identical 475-character persona prefix injected into `DEPL
 5. **Startup Team check**: Check `team_task_*` in the PTC SDK block or tool list; if absent, stop immediately, avoid solo work or `subagent` stand-ins, and tell the user to run `/lead-mode`.
 6. **Worklog first step**: Instruct every member to create `.scratch/<effort>/worklog-<mate>.md` first and append a final entry before wrapping up.
 
-The prefix cap was raised to 479 characters (errors at 480) to keep every-turn prompt overhead small while leaving install commands, tool signatures, and long-horizon mechanics in on-demand skills and reference files.
+The cap for this standing instruction is 479 characters (errors at 480; checked in `scripts/check-patch.mjs` and `test/preset.test.mjs`) to keep every-turn prompt overhead small while leaving install commands, tool signatures, and long-horizon mechanics in on-demand skills and reference files. The persona itself stays on the official English baseline: one line for `ptc`, two folded lines for `cordis`, with no Chinese instructions added.
 
 `test/preset.test.mjs` verifies both presets against official fixture files so any unintended plugin row change fails CI immediately.
 
@@ -76,7 +76,7 @@ Running `/lead-mode` checks whether the Team runtime is mounted and whether both
 | `alpha` | `0.2.2-alpha.3` | Early 0.2.2 preview |
 | `next` | `0.2.2-rc.1` | Legacy 0.2.2 host line |
 
-Installing without a version resolves `latest` (`0.1.5-alpha.2`), which fails to mount Team tools on 0.2.2 hosts. Every legacy install hint in this plugin pins `@0.2.2-rc.1` and matches `dsh --version`, guarded by `test/preset.test.mjs` and `test/smoke.test.mjs`. (This section does not apply to newer `>= 0.2.2-rc.3` hosts.)
+Installing without a version resolves `latest` (`0.1.5-alpha.2`), which fails to mount Team tools on 0.2.2 hosts. Every legacy install hint in this plugin pins `@0.2.2-rc.1` and matches `dsh --version`, guarded by `test/preset.test.mjs` and `test/smoke.test.mjs`. (Newer hosts do not use this package at all: plugin 0.3.0 accepts `^0.2.3-alpha.3` hosts only, so this section is kept for legacy reference.)
 
 Empirical comparison captured against the `0.2.1-rc.3` host line (whose manifest and package structure match `0.2.2-rc.1`):
 
@@ -111,7 +111,7 @@ With `0.1.5-alpha.2`, classic subagent stays enabled and collides with Team tool
 
 ### How `dsh-lead-mode` prevents mismatched installs
 
-`package.json` explicitly declares `"engines": { "dsh": ">=0.2.2-rc.3" }`, so DSH preflight rejects incompatible host versions cleanly instead of silently installing.
+`package.json` explicitly declares `"engines": { "dsh": "^0.2.3-alpha.3", "node": ">=24.22.3" }`, so DSH preflight rejects incompatible host versions cleanly instead of silently installing. It reads `engines.dsh` only; `engines.node` and the repo-local `dshTarget` field are informational.
 
 ## Why the plugin does not bundle the Team runtime
 

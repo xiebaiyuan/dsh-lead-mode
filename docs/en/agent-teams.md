@@ -6,15 +6,15 @@ Lead mode delegates through the official DSH Agent Teams runtime rather than bun
 
 ## Side-by-side comparison
 
-The legacy generation ended with `0.2.2-rc.1`; the newer generation ships with base/web bundles starting from `0.2.2-rc.3` (e.g., `0.2.2-rc.5`).
+The legacy generation ended with `0.2.2-rc.1`; the newer generation ships with base/web bundles, starting at `rc.3` of the `0.2.2` line and current on `0.2.3-alpha.3`. This boundary describes the runtime API only, independent of the host range this plugin requires: 0.3.0 accepts `^0.2.3-alpha.3` hosts exclusively.
 
-| Dimension | Legacy (`<= 0.2.2-rc.1`) | New (`>= 0.2.2-rc.3`) |
+| Dimension | Legacy (`<= 0.2.2-rc.1`) | New (`rc.3` of the `0.2.2` line onward, plus `0.2.3` alpha) |
 |---|---|---|
 | Package location | `@deepseek-ai/dsh-experimental-tool-agent-team@0.2.2-rc.1` in desktop `asar` | `packages/team/tool-agent-team` & `packages/subagent/*` |
-| Spawn member | `spawn_teammate({ name, description, prompt, context })` | `subagent({ name?, description, prompt, cwd?, agent_preset?, provider?, model?, reasoning_effort? })`; `subagent_fork` to inherit history |
+| Spawn member | `spawn_teammate({ name, description, prompt, context })` | `subagent({ description, prompt, name?, agent_preset?, provider?, model?, reasoning_effort? })` (on `0.2.3-alpha.3` the child shares the parent's working directory; the parameter list has no `cwd`); `subagent_fork` to inherit history |
 | Identity | Persistent named teammate addressed by `target` | Session ID + path from root (`reviewer/checker`), root fixed as `lead` |
 | Messaging | `send_message({ target, message })` | `send_message({ agent, message })` → `{ messageId }` |
-| Interrupt | `interrupt_agent({ target })` | `interrupt_agent({ agent })` → `{ accepted }` (disabled by default: `interrupt: false`) |
+| Interrupt | `interrupt_agent({ target })` | `interrupt_agent({ agent })` → `{ accepted }` (the tool's own `interrupt` parameter defaults to `true`, but the official `ptc`/`cordis` baselines and both `lead-*` presets set `interrupt: false`) |
 | Roster | `list_agents({})` lists Lead and teammates | `list_agents({})` lists the full tree `{ name, status, description? }`, adding `corrupt`, `unsupported`, `unavailable` |
 | `wait_agent` semantics | Team-scoped: waits for member status, messages, or task changes; returns `noProgress` immediately if idle | Subagent control tool: waits only on the caller's inbox (messages, completion, user input); returns `{ timedOut }` only |
 | Task board owner | Four `team_task_*` tools; owner is member name | Same four tools; owner is name or Session ID (`ownerName` → `ownerId`) |
@@ -46,7 +46,7 @@ dsh plugin --profile <your profile> add @deepseek-ai/dsh-experimental-agent-team
 
 ## Enabling newer hosts: session switch
 
-Do not run the install command above on newer hosts (`>= 0.2.2-rc.3`), where Team plugins ship in the base/web composition. Open **Models & Reasoning Level** inside your session and turn on **Agent team collaboration** (or **Use agent team**). This setting is per-session, not per-profile.
+Do not run the install command above on newer hosts (any host where the newer generation is present, e.g. `0.2.3-alpha.3`), where Team plugins ship in the base/web composition. Open **Models & Reasoning Level** inside your session and turn on **Agent team collaboration** (or **Use agent team**). This setting is per-session, not per-profile.
 
 ## Calling Team tools under PTC
 
@@ -55,7 +55,7 @@ Do not run the install command above on newer hosts (`>= 0.2.2-rc.3`), where Tea
 - **`lead-ptc` only**: Only `run_code` is directly callable; call `await tools.team_task_list({})`, `subagent`, and `send_message` inside your TypeScript program.
 - **`lead-ptc` only**: `team_task_list`, `team_task_get`, and `list_agents` are concurrency-safe and can run concurrently with `Promise.all`.
 - **Both presets**: Never call `wait_agent` to wait on members (it wastes `run_code`'s 120s default / 600s max budget); end your turn after delegating and nudge via `send_message`.
-- **Both presets**: `interrupt_agent` defaults to `false` on newer hosts; ask the user to enable it before hard interrupts, or send a message instructing the member to stop at a safe checkpoint.
+- **Both presets**: The official baselines and both `lead-*` presets set `interrupt: false` on `tool-subagent-control` (the tool's own default is `true`); ask the user to enable it before hard interrupts, or send a message instructing the member to stop at a safe checkpoint.
 
 ## Why the presets do not embed the Team runtime
 

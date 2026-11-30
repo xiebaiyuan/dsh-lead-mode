@@ -11,26 +11,33 @@
 | 工具实例 `modelSelection: true` | 插件预置，已开 | 开 | 报 `MODEL_SELECTION_DISABLED` |
 | 宿主设置「子智能体 → 模型选择」 | 用户 | **关** | 只认父路由；其他路由报 `MODEL_ROUTE_NOT_ALLOWED` |
 
-宿主设置路径：设置 → 子智能体 → 模型选择 → 打开「允许 Agent 为子智能体选择模型」，再到「Agent 可选择的模型」中勾选允许组合。保存后写入 profile 的 patch 文件，**仅新会话读取新清单**，既有会话沿用开局那份。
+宿主设置路径：设置 → 子智能体 → 模型选择 → 打开「允许 Agent 为子智能体选择模型」，再到「Agent 可选择的模型」中勾选允许组合。`0.2.3+` 起每次派活与 `list_subagent_models` 调用均**实时读取当前设置**，编辑后对当前会话的下一次派活立即生效（不再会话钉死）。
+
+## 默认子代理模型（`defaultModel`）
+
+宿主在设置页（Plugins → Subagent）提供可选的 **默认子代理模型（`defaultModel`）**：
+
+- 未传 `provider`/`model` 时，若宿主设置了 `defaultModel`，`subagent`（已开 `modelSelection: true`）会**优先使用 `defaultModel` 而非继承 Lead 父模型**；仅当未设置 `defaultModel` 时才继承 Lead 当前路由。
+- `subagent_fork` 未开启 `modelSelection`，仍继承父级路由以复用前缀 KV Cache。
+- **零传参分级编队**：可将 Lead 会话设为 Tier 1 旗舰模型（专注规划与终审），在宿主设置把 `defaultModel` 设为 Tier 2 主力执行模型，常规派活不传模型字段即可自动实现「旗舰 Lead + 主力执行成员」。
 
 ## 判能不能挑
 
 调 `list_subagent_models()`：
 
 - 返回多条 = 有其他可选项，按清单挑选。
-- 只返回一条 = 无其他可选项（可能开关未开，或仅勾选父模型一条）。两种情况均作继承处理，不编造其他 id。
+- 只返回一条 = 无其他可选项（可能开关未开，或仅勾选父模型一条）。两种情况均不编造其他 id；未传参时按上节规则走 `defaultModel` 或继承父路由。
 
-当场核查已授权组合：派一名只读成员读取 `~/.dsh/profiles/<profile>/cordis.patch.yml` 中 `subagent-model-selection-settings` 一节，将 `enabled` 与 `allowedModels` 原文带回（设置页点保存会重写该文件）。
+当场核查已授权组合：派一名只读成员读取 `~/.dsh/profiles/<profile>/cordis.patch.yml` 中 `subagent-model-selection-settings` 一节，将 `enabled`、`allowedModels` 与 `defaultModel` 原文带回（设置页点保存会重写该文件）。
 
-## 会话钉住
+## 实时生效与老宿主兼容
 
-`0.2.2-rc.5` 装的那版宿主在会话开始时将当时授权清单写入会话事件（`subagent/model-selection-policy`），之后整个会话沿用该清单。中途在设置页加勾，老会话不生效，报错原文是 `child LLM route "…" is not allowed for this Session`（未记录策略时尾部另附 `without a recorded model-selection policy, explicit selection is limited to the parent route`）。需换清单时新开会话。
-
-仓库 checkout 已改成每次派活现读设置（commit `7622766814` `feat(subagent): read model-selection setting at each call`）；已装版本尚未包含该改动，答复用户以已安装版本行为为准，不照仓库最新源码文档回答。
+- **当前宿主（`0.2.3-alpha.3+`）**：`list_subagent_models` 与 `subagent` 每次调用实时读取设置，增删勾选后在当前会话下一次派活即生效，无需新开会话。
+- **老版本宿主（`<= 0.2.2-rc.5`）**：在会话开局将授权清单写入会话事件（`subagent/model-selection-policy`），中途修改只对新会话生效，老会话报错原文为 `child LLM route "…" is not allowed for this Session`（未记录策略时尾部另附 `without a recorded model-selection policy, explicit selection is limited to the parent route`）。
 
 ## 怎么挑
 
-不传 `provider`/`model` 时，成员继承 Lead 当前的 `provider`、`model` 与推理档；这是默认行为，不代表自动选用低价模型。清单只有 1 条时全员继承 Lead 同款，绝不编造 id（若同模型支持多档 `reasoning_effort`，则靠推理档拉开规划与查证深度）。
+未设置 `defaultModel` 且不传 `provider`/`model` 时，成员继承 Lead 当前的 `provider`、`model` 与推理档；这是默认行为，不代表自动选用低价模型。清单只有 1 条时一般不传模型参数（遵循 `defaultModel` 或继承 Lead 同款），绝不编造 id（若同模型支持多档 `reasoning_effort`，则靠推理档拉开规划与查证深度）。
 
 不同渠道的模型命名各异，可先调 `list_subagent_models()` 拿到实返清单，再对照独立可维护配置 `references/model-roster.json` 做**模糊匹配**（大小写不敏感、忽略渠道前缀与分隔符；同族多版本取数字最大者）：
 

@@ -7,9 +7,9 @@
 A Lead workflow plugin for DeepSeek Harness (DSH): the Lead model plans, delegates, and reports conclusions, while members explore, build, and run independent verification. DSH provides the tools; this plugin supplies the method.
 
 [![npm version](https://img.shields.io/npm/v/dsh-lead-mode?color=4D6BFE)](https://www.npmjs.com/package/dsh-lead-mode)
-[![dsh version](https://img.shields.io/badge/dsh-%3E%3D0.2.2--rc.3-4D6BFE)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/package.json)
+[![dsh version](https://img.shields.io/badge/dsh-%5E0.2.3--alpha.3-4D6BFE)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/package.json)
 [![license](https://img.shields.io/badge/license-MIT-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/LICENSE)
-[![tests](https://img.shields.io/badge/tests-64%20passing-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
+[![tests](https://img.shields.io/badge/tests-68%20passing-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
 [![downloads](https://img.shields.io/npm/dm/dsh-lead-mode)](https://www.npmjs.com/package/dsh-lead-mode)
 [![CI](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml/badge.svg)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
 
@@ -21,11 +21,11 @@ A Lead workflow plugin for DeepSeek Harness (DSH): the Lead model plans, delegat
 
 ## What it is
 
-A Lead workflow plugin for DSH (DeepSeek Harness). Current release: `0.2.22`, targeting hosts `>= 0.2.2-rc.3`, MIT licensed.
+A Lead workflow plugin for DSH (DeepSeek Harness). Current release: `0.3.0`, targeting hosts `^0.2.3-alpha.3` and Node.js `>= 24.22.3` (hosts on `0.2.2` should stay on `0.2.22`), MIT licensed.
 
 The official Agent Teams runtime gives the model delegation primitives (`spawn_teammate`, `send_message`, `team_task_*` on older hosts; `subagent`, `send_message`, `team_task_*`, and automatic settlement notices on newer hosts). What the runtime leaves unspecified is the operating discipline: when to split work, who owns which files, how to wait without polling, how to verify output independently, and when to stop or escalate.
 
-This plugin adds that method layer through two presets (`Lead · PTC` and `Lead · Create`), two runtime skills (`lead-mode` and `team-digest`), one diagnostic command (`/lead-mode`), and two opening reminders. Official presets stay untouched, and host behavior is unchanged.
+This plugin adds that method layer through two presets (`Lead · PTC` and `Lead · Create`), two runtime skills (`lead-mode` and `team-digest`), one diagnostic command (`/lead-mode`), and a standing Lead instruction injected only for `lead-*` root sessions. Official presets stay untouched, and host behavior is unchanged.
 
 It complements official Team mode rather than replacing it. When Team tools are absent, the Lead stops and hands you the exact command or menu switch to enable them.
 
@@ -35,9 +35,9 @@ Official Agent Teams is off by default. A session switch controls it on newer ho
 
 This plugin closes three gaps:
 
-1. **Two capability-preserving presets**: Each preset copies every plugin row from its official counterpart (`ptc` with 24 plugin rows, `cordis` with 23 plugin rows) and changes only the persona prefix.
+1. **Two capability-preserving presets**: Each preset copies every plugin row from its official counterpart (`ptc` with 24 plugin rows, `cordis` with 23 plugin rows) and keeps only two changes: `skill-filesystem` drops `customSkillDirs`, and `tool-subagent` sets `agentPreset`. The persona stays identical to the official English baseline.
 2. **Executable team routines**: Two runtime skills standardize task triage, disjoint write scopes, shared task boards, independent acceptance, long-horizon stop-loss, and final team digests.
-3. **Clear startup diagnostics**: One `/lead-mode` command and two opening reminders check runtime readiness and print the exact switch or install command when Team is disabled.
+3. **Clear startup diagnostics**: One `/lead-mode` command plus a standing Lead instruction (system prompt section at `order 610`, `lead-*` roots only) check runtime readiness; the instruction makes the model stop and point at `/lead-mode` when official Team is off, and the command prints the exact switch or install command.
 
 Vision:
 
@@ -60,7 +60,7 @@ dsh plugin --profile <your profile> add dsh-lead-mode
 ```
 
 2. **Enable the official Team runtime.**
-   - **Newer hosts (`>= 0.2.2-rc.3`)**: Open the **Models & Reasoning Level** menu in your session and enable **Agent team collaboration** (labeled **Use agent team** on earlier previews).
+   - **Newer hosts (this release requires `^0.2.3-alpha.3`)**: Open the **Models & Reasoning Level** menu in your session and enable **Agent team collaboration** (labeled **Use agent team** on earlier previews).
    - **Older hosts (`<= 0.2.2-rc.1`)**: Install the official profile package, matching the version pin to `dsh --version`:
 
 ```bash
@@ -69,7 +69,7 @@ dsh plugin --profile <your profile> add @deepseek-ai/dsh-experimental-agent-team
 
 Restart DSH, pick **Lead · PTC** or **Lead · Create** (`Lead · 创造`) in a new session, and run `/lead-mode`. Once it reports success, you are ready to delegate.
 
-You can also use the skills directly in any preset by running `/skill lead-mode` or `/skill team-digest`. You only skip the persona pointer in the system prompt; the workflow rules load the same way.
+You can also use the skills directly in any preset by running `/skill lead-mode` or `/skill team-digest`. You only skip the standing Lead instruction (it applies to `lead-*` root sessions only); the workflow rules load the same way.
 
 ## Choose a preset
 
@@ -77,11 +77,13 @@ Lead mode changes workflow discipline, not tool capabilities, so each preset mir
 
 | Preset | Plugin rows | Official baseline | Difference |
 |---|---|---|---|
-| `lead-ptc` | 24 | `ptc` (field by field) | Persona only |
-| `lead-cordis` | 23 | `cordis` / Create (field by field) | Persona, plus `skill-filesystem` without `customSkillDirs` |
+| `lead-ptc` | 24 | `ptc` (`0.2.3-alpha.3`) | `tool-subagent` sets `agentPreset: ptc`; `skill-filesystem` omits `customSkillDirs` |
+| `lead-cordis` | 23 | `cordis` / Create (`0.2.3-alpha.3`) | `tool-subagent` sets `agentPreset: cordis`; `skill-filesystem` omits `customSkillDirs` |
 
 - **Pick `lead-ptc`** for coding, bulk file edits, shell pipelines, and data processing. Under PTC, only `run_code` accepts direct calls while every other tool runs inside TypeScript via `tools.xxx()`.
 - **Pick `lead-cordis`** when you want direct tool calls with `tool-cordis` enabled, such as modifying DSH itself or creating plugins.
+- **Automatic Team & member isolation**: Selecting `lead-ptc` or `lead-cordis` automatically enables official Agent Teams on the root session, injects Lead instructions only to the root agent via `lead-mode:role`, routes spawned members to official `ptc` / `cordis`, and gives forked children only the compact teammate closing contract.
+- **Standalone skills preserved**: Official `standard` / `ptc` / `cordis` presets stay untouched, and any session can still invoke `/skill lead-mode` or `/skill team-digest` directly.
 
 `lead-cordis` omits `customSkillDirs` on purpose because the upstream `!!js` expression resolves `@deepseek-ai/dsh-agent-preset` relative to `cordis.patch.yml`'s location, which throws when loaded from an external plugin package. As a result, `dsh-doc` is not mounted in `lead-cordis`'s filesystem skill list.
 
@@ -140,7 +142,7 @@ Team 开关是会话级的：模型与推理等级菜单里打开「开启智能
 | Lead method skill | `/skill lead-mode` (also model-invocable) | Automatic or invoke on demand |
 | Team summary skill | `/skill team-digest` (invoked before wrap-up) | Automatic on multi-member/multi-round work |
 | Dependency check | `/lead-mode` | Run whenever Team readiness looks unclear |
-| Opening reminders | Built into persona and startup warnings | Automatic |
+| Standing Lead instruction | `system prompt` section at `order 610` (`lead-*` roots only) | Automatic |
 
 ### `lead-mode` skill & on-demand references
 
@@ -156,21 +158,21 @@ Five reference guides under `skills/lead-mode/references/` load only when releva
 | `tool-signatures.md` | Writing delegation calls | Side-by-side parameter diffs across both generations |
 | `long-horizon.md` | Multi-round or cross-module work (`>= 2` rounds) | Scout-first self-planning & wave roadmaps, non-terminal continuous self-loop (plus authorized `create_goal` guard), `N/M` criteria ledger, tiered verification (default max 2 full runs), stronger-model `fresh` escalation after 2 stagnant rounds, and 3-step post-compaction re-anchoring |
 
-### `team-digest` & shared persona
+### `team-digest` & the standing Lead instruction
 
 - **`team-digest`** ([skills/team-digest/SKILL.md](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/skills/team-digest/SKILL.md)) consolidates worklogs and closing messages into `reports/<YYYY-MM-DD>-<effort>.md` whenever work involves `>= 2` members or `>= 2` rounds. It enforces six sections starting with `主目标：达成/部分达成/未达成（N/M）`.
 - **Delegation tool groups**: `subagent` / `subagent_fork` (`spawn_teammate` on older hosts) to spawn members, `send_message` to nudge or continue, and `team_task_create` / `team_task_get` / `team_task_list` / `team_task_update` for shared task tracking.
-- **Zero standing bloat**: Both presets share an identical 475-character persona prefix anchoring priority protection, self-planning & closed-loop drive, and long-horizon stop-loss; detailed rules load on demand. If a skill or command name collides, the host's existing registration wins and this plugin yields.
+- **Zero standing bloat**: Preset personas stay on the official English baseline. A separate 475-character standing Lead instruction (`order 610`, `lead-*` roots only) anchors priority protection, self-planning & closed-loop drive, and long-horizon stop-loss; detailed rules load on demand. If a skill or command name collides, the host's existing registration wins and this plugin yields.
 
 ## Compatibility & limits
 
 | Item | Behavior & limit |
 |---|---|
-| Host & runtime | Requires `dsh >= 0.2.2-rc.3` (`engines.dsh`) and Node.js `>= 20` |
-| Agent Teams | Supports both generations; detected from available tools rather than version string |
+| Host & runtime | Requires `dsh ^0.2.3-alpha.3` (`engines.dsh`) and Node.js `>= 24.22.3` (`0.2.2` hosts should stay on `0.2.22`) |
+| Agent Teams | Supports both generations; selecting `lead-*` presets enables official Team automatically |
 | Profile scope | Presets mirror web-app presets and apply only to desktop or Web profiles |
-| Subagent models | Host **Subagent → Model selection** is off by default; while off, explicit `provider/model` fails and members inherit the Lead's route (setting changes apply to new sessions only) |
-| Interrupting members | Newer hosts default `interrupt_agent` to off (`interrupt: false`); ask the user to enable it before issuing hard interrupts |
+| Subagent models | Host **Subagent → Model selection** is off by default; when unset, `defaultModel` (if configured) takes precedence over inheriting the parent route, and `0.2.3+` applies setting edits live on the next delegation |
+| Interrupting members | The tool's own `interrupt` parameter defaults to `true`, but the official `ptc`/`cordis` baselines and the `lead-*` presets all set `interrupt: false`; ask the user to enable it before issuing hard interrupts |
 | Host footprint | `cordis.patch.yml` has only 3 `insert` entries (plugin + 2 presets); registers zero tools, lifecycle hooks, or request interceptors |
 | Graceful degradation | If `skills`, `commands`, or `agentTeams` is missing, the plugin still mounts, logs a warning, and skips only that surface |
 | Explicit Team opt-in | Enabling the session switch or installing the legacy profile package is always an explicit user action |

@@ -12,14 +12,16 @@
 
 ## Preset deltas vs. official baselines
 
-Lead mode alters workflow rather than tool capabilities, so each preset mirrors an official preset field by field:
+Lead mode alters workflow rather than tool capabilities, so each preset mirrors an official preset field by field, keeping only two necessary changes:
 
 | Preset | Plugin rows | Official baseline | Delta |
 |---|---|---|---|
-| `lead-ptc` | 24 | `ptc` | `persona.config.prefix` only |
-| `lead-cordis` | 23 | `cordis` (Create) | `persona.config.prefix`; `skill-filesystem` without `customSkillDirs` |
+| `lead-ptc` | 24 | `ptc` | `skill-filesystem` drops `customSkillDirs`; `tool-subagent` sets `agentPreset: ptc` |
+| `lead-cordis` | 23 | `cordis` (Create) | `skill-filesystem` drops `customSkillDirs`; `tool-subagent` sets `agentPreset: cordis` |
 
-Both presets share an identical 475-character persona prefix (replacing the one-line `You are a coding agent powered by the {{model}} model.`) structured into six tight directives:
+The persona is identical to the official English baseline and is not a delta. The `tool-plugin-manager` row and `skill-filesystem`'s `excludedSkills` (`lead-cordis` only) already exist in the official presets and are likewise not deltas: the three official fixtures in `test/fixtures/` match host `0.2.3-alpha.3` row for row.
+
+Separately from the presets, a 475-character standing Lead instruction (`LEAD_ROLE_SECTION`) is registered via `ctx.systemPrompt.section` as `lead-mode:role` at `order: 610` (ten slots past the host's `TEAM_POLICY` section at 600). It is injected only for `lead-*` root sessions; `subagent`/`subagent_fork` descendants get `TEAMMATE_CLOSING_SECTION` (121 characters), and official presets get nothing. Its six directives are:
 
 1. Decide, split, and delegate only; members perform all exploration and independent verification, while the Lead evaluates and reports conclusions; protect primary goals, log side items as leftovers, require concrete criteria, and never self-patch rework.
 2. Load `lead-mode` before delegating for generation diffs, fresh/fork selection, model picking, task boards, write scopes, parallelism, verification, self-planning & closed-loop drive, long-horizon stop-loss, and escalation.
@@ -28,12 +30,12 @@ Both presets share an identical 475-character persona prefix (replacing the one-
 5. Check `team_task_*` up front (SDK block in PTC, tool list otherwise); halt when missing, never work solo or fake teammates with `subagent`, and direct the user to `/lead-mode`.
 6. Instruct members to create `.scratch/<effort>/worklog-<mate>.md` as step 1 and append a closing update before finishing.
 
-The length cap is 479 characters (errors at 480) to keep standing per-turn prompt overhead small.
+The length cap for this standing instruction is 479 characters (errors at 480) to keep standing per-turn prompt overhead small.
 
 ### Detailed preset configuration notes
 
-- **`lead-ptc`**: Reproduces all four deltas between official `ptc` and `standard`: adds `tool-executor-ptc`, disables `workflow-ptc` and `tool-workflow`, and disables `tool-plugin-manager`. Only `run_code` runs directly; all other tools execute via `tools.xxx()`.
-- **`lead-cordis`**: Mirrors official `cordis` directly—keeps `tool-cordis`, the `planning` group, and active `workflow` rows, while omitting `tool-executor-ptc` and `tool-office`.
-- **Why `customSkillDirs` is omitted in `lead-cordis`**: Upstream `cordis` defines `customSkillDirs` via a `!!js` expression resolving `@deepseek-ai/dsh-agent-preset/package.json` relative to the patch file's `baseUrl`. Inside `app.asar`, that resolves; from `node_modules/dsh-lead-mode/`, it throws at load time. Mounting `skill-filesystem` without that config avoids the crash, at the cost of excluding `dsh-doc` from `lead-cordis`'s filesystem skill directories.
-- **Synced `0.2.2-rc.3` additions**: Keeps `tool-office` after `present` strictly in `lead-ptc`, and sets `config.interrupt: false` on `tool-subagent-control` in both presets so `lead-mode` treats hard interrupts as conditional.
+- **`lead-ptc`**: Reproduces the three official deltas between `ptc` and `standard` — `workflow-ptc` and `tool-workflow` both `disabled: true`, and `tool-cordis` replaced by `tool-registry-ptc` — plus the preset's own `id`/`order`. Only `run_code` runs directly; all other tools execute via `tools.xxx()`.
+- **`lead-cordis`**: Mirrors official `cordis` directly—keeps `tool-cordis`, the `planning` group, and active `workflow` rows, while omitting the `ptc`-side `tool-registry-ptc`. `tool-document` appears in both presets (renamed from `tool-office` in `0.2.3-alpha.2`).
+- **Why `customSkillDirs` is omitted**: Both official `ptc` and `cordis` define `skill-filesystem`'s `customSkillDirs` via a `!!js` expression resolving `@deepseek-ai/dsh-agent-preset/package.json` relative to the patch file's `baseUrl`. Inside `app.asar`, that resolves; from `node_modules/dsh-lead-mode/`, it throws at load time. Mounting `skill-filesystem` without that config avoids the crash, at the cost of excluding `dsh-doc` from both presets' filesystem skill directories.
+- **Synced `0.2.3-alpha.3` baseline**: Keeps `config.interrupt: false` on `tool-subagent-control` in both presets, matching the official baselines, so `lead-mode` treats hard interrupts as conditional.
 - **Classic subagent rows preserved**: `tool-subagent-control` (which now registers `list_agents` directly), `tool-subagent`, and `tool-subagent-fork` stay enabled. Team tools remain controlled by the host runtime, never by the presets.

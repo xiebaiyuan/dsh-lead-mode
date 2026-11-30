@@ -6,15 +6,15 @@ Lead 模式依靠 DSH 官方的 Team 运行时派活，本插件不内置运行�
 
 ## 两代 Agent Teams 对比
 
-老一代运行时止步于 `0.2.2-rc.1`；新一代从 `0.2.2-rc.3` 起随主包下发（如 `0.2.2-rc.5`）。
+老一代运行时止步于 `0.2.2-rc.1`；新一代随主包下发，`0.2.2` 线上从 `rc.3` 开始，当前为 `0.2.3-alpha.3`。分界线只看运行时 API，与本插件自身要求的宿主区间无关：0.3.0 只接受 `^0.2.3-alpha.3` 宿主。
 
-| 维度 | 老一代（宿主 `<= 0.2.2-rc.1`） | 新一代（宿主 `>= 0.2.2-rc.3`） |
+| 维度 | 老一代（宿主 `<= 0.2.2-rc.1`） | 新一代（`0.2.2` 线的 `rc.3` 起，及 `0.2.3` alpha 线） |
 |---|---|---|
 | 实现位置 | 桌面端 asar 内的 `@deepseek-ai/dsh-experimental-tool-agent-team@0.2.2-rc.1` | `packages/team/tool-agent-team` 与 `packages/subagent/*` |
-| 创建成员 | `spawn_teammate({ name, description, prompt, context })` | `subagent({ name?, description, prompt, cwd?, agent_preset?, provider?, model?, reasoning_effort? })`；继承历史用 `subagent_fork` |
+| 创建成员 | `spawn_teammate({ name, description, prompt, context })` | `subagent({ description, prompt, name?, agent_preset?, provider?, model?, reasoning_effort? })`（`0.2.3-alpha.3` 的子 Agent 与父共用工作目录，参数表里没有 `cwd`）；继承历史用 `subagent_fork` |
 | 成员身份 | 持久命名的成员，使用 `target` 寻址 | Session id + 从根算起的 agent 路径（如 `reviewer/checker`），根固定为 `lead` |
 | 发消息 | `send_message({ target, message })` | `send_message({ agent, message })`，返回 `{ messageId }` |
-| 打断 | `interrupt_agent({ target })` | `interrupt_agent({ agent })`，返回 `{ accepted }`。新宿主默认关闭（`interrupt: false`） |
+| 打断 | `interrupt_agent({ target })` | `interrupt_agent({ agent })`，返回 `{ accepted }`。工具自身 `interrupt` 参数默认 `true`，但官方 `ptc`/`cordis` 基线与两个 `lead-*` 预置都写 `interrupt: false` |
 | 名册 | `list_agents({})` 列出 Lead 与成员 | `list_agents({})` 列出整棵树，每行 `{ name, status, description? }`，状态新增 `corrupt`、`unsupported`、`unavailable` |
 | 等待语义 | team 作用域：等成员状态、消息或任务变更；无人推进时立刻返回 `noProgress` | subagent 控制工具：只等调用者自己的收件箱（成员消息、完成通知、用户插话），只返回 `{ timedOut }`，无 `noProgress` |
 | 任务板 owner | `team_task_*` 四个工具，owner 填成员名 | 同一组四个工具，owner 可填成员名或 Session id；判定字段由 `ownerName` 变为 `ownerId` |
@@ -59,7 +59,7 @@ dist-tag 实测记录见 [usage.md](usage.md) 最后一节。
 - **仅 `lead-ptc`**：只有 `run_code` 能直接调用；`team_task_*`、`subagent`、`send_message`、`wait_agent` 都在 TypeScript 沙箱里以 `await tools.team_task_list({})` 形式调用。
 - **仅 `lead-ptc`**：`team_task_list`、`team_task_get`、`list_agents` 已标记并发安全，程序内可用 `Promise.all` 并发读取。
 - **两个预置通用**：严禁使用 `wait_agent` 等成员（会阻塞并白耗 `run_code` 默认 120 秒 / 上限 600 秒预算）；派完活立刻结束回合等通知，催办用 `send_message`。
-- **两个预置通用**：新宿主默认禁用 `interrupt_agent`（`interrupt: false`）。需要硬打断时请用户先开启配置；未开启时改为发消息让成员停在安全点。
+- **两个预置通用**：官方基线与 `lead-*` 预置都给 `tool-subagent-control` 写了 `interrupt: false`（工具自身默认是 `true`）。需要硬打断时请用户先开启配置；未开启时改为发消息让成员停在安全点。
 
 ## 为什么预置不直接内嵌 Team 运行时
 

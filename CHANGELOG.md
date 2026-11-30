@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+**最低宿主版本要求：`dsh ^0.2.3-alpha.3` 与 `Node.js >= 24.22.3`**（`0.2.2` 线请继续使用 `0.2.22`）。本版在保持官方 `standard` / `ptc` / `cordis` 预置零改动的前提下，完成了额外预置与 DSH `0.2.3-alpha.3` 的深度融合，并完整保留全局独立 Skill。
+
+- **版本声明与插件元数据**。`package.json` 升至 `0.3.0`，声明 `engines.dsh: "^0.2.3-alpha.3"`、`engines.node: ">=24.22.3"`、`dshTarget: "0.2.3-alpha.3"` 及对应 `peerDependencies`（`@deepseek-ai/cordis` 与 `@deepseek-ai/schemastery` 的区间已对齐目标宿主自带的 `4.2.0-alpha.2` / `3.20.0-alpha.2`）；新增 `locale/zh.json`、`locale/en.json` 并导出 `./locale/*.json` 与 `./icon`（指向 `assets/icon.svg`），在插件管理页原生展示标题、简介与图标。
+- **额外预置对齐 `0.2.3-alpha.3` 与子代理隔离**。`cordis.patch.yml` 的 `lead-ptc` 与 `lead-cordis` 同步官方最新结构（`tool-registry-ptc`、`tool-document`、官方 0.2.3 预置不再写 `applyPatch`，本插件跟随删除该行、保留与官方一致的 `tool-plugin-manager` 行与 `skill-filesystem.excludedSkills`）；`tool-subagent` 分别配置 `agentPreset: ptc` 与 `agentPreset: cordis`，使 spawn 成员运行干净的官方预置；`persona` 恢复官方英文基线。
+- **选预置自动开 Team 与根/子动态分流**。`lib/index.js` 监听 `agent/created`（`source: 'startup'`）与 `agent-preset/selected`，根会话进入 `lead-ptc` / `lead-cordis` 时自动调用 `ctx.agentTeams.setEnabled(agent, true)`；并通过 `ctx.systemPrompt.section` 在 `order: 610` 注册 `lead-mode:role`，仅对 `lead-*` 根 Agent 注入 `LEAD_ROLE_SECTION`，对 `subagent_fork` 等后代只注入极短 `TEAMMATE_CLOSING_SECTION`（彻底消除子代理继承 Lead 禁写人设的冲突），对官方预置零输出。
+- **保留独立 Skill 并对齐 alpha 实测语义**。全局注册 `lead-mode` 与 `team-digest` 保持不变，不用预设的用户仍可通过 `/skill lead-mode` 加载方法；同步更新 `ptc-calls.md`（Node PTC 默认 `scoped-repl`，去顶层 `return`）、`SKILL.md` 与 `tool-signatures.md`（`list_agents` 返回 `{ running, limit, agents }`、任务 `owner` 与相对 `write_scopes`、去掉不存在的 `cwd`、补充 `enter_worktree` 可选隔离）、`member-models.md`（设置实时生效 + `defaultModel` 零传参分级编队）、`long-horizon.md`（`todo_write` 过期提醒 + 实时模型授权）及 `team-digest/SKILL.md`。
+- **校验与测试**。`test/support/yaml-lite.mjs` 支持单层行内标量数组，`test/fixtures/*-preset.yml` 更新至 `0.2.3-alpha.3`；`scripts/check-patch.mjs`、`test/preset.test.mjs` 与 `test/smoke.test.mjs` 全面覆盖新契约。
+
 ## 0.2.22
 
 这版在 `0.2.21` 锚定体系基础上补齐长程「先探路自规划 + 非终局不断链自驱闭环」，并锁定 `create_goal` 宿主协同时的真实边界（回合权限、`ask_user_question` 挂起与并行先返豁免）。

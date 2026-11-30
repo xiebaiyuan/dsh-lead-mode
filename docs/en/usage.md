@@ -24,7 +24,7 @@ Restart DSH afterward so **Lead · PTC** and **Lead · 创造** (`Lead · Create
 
 ## Three-step workflow
 
-1. **Select a Lead preset**: Open a new session and choose **Lead · PTC** or **Lead · 创造**. Its persona replaces segment 0 of the system prompt and points the model to `lead-mode`. Both presets share the exact same persona text; only their tool sets differ.
+1. **Select a Lead preset**: Open a new session and choose **Lead · PTC** or **Lead · 创造**. The plugin then registers a standing Lead instruction (`system prompt` section at `order 610`), injected only for `lead-*` root sessions. Both presets keep the official English persona verbatim, so persona is not a difference.
 2. **Run `/lead-mode` to verify dependencies**: This command reports the Team runtime mount state and both preset registrations. If anything is missing, it prints either the session switch instruction (newer hosts) or the version-pinned install command (legacy hosts).
 3. **Start delegating**: When ready, the model splits tasks, assigns parallel members, awaits settlement notices, and delegates independent verification. When Team tools are off, it stops first and asks you to enable them.
 
@@ -32,7 +32,7 @@ Restart DSH afterward so **Lead · PTC** and **Lead · 创造** (`Lead · Create
 
 You do not have to switch presets to use the workflow. With the plugin installed, any session running `standard`, `ptc`, or a custom preset can invoke `/skill lead-mode` (or let the model auto-load it).
 
-The only difference is that non-Lead presets lack the standing persona pointer in the system prompt, so run `/lead-mode` once at the start if you want to verify Team readiness. `team-digest` works across any preset in the same way.
+The only difference is that non-Lead presets get no standing Lead instruction (it applies to `lead-*` root sessions only), so run `/lead-mode` once at the start if you want to verify Team readiness. `team-digest` works across any preset in the same way.
 
 ## Five provided capabilities
 
@@ -44,23 +44,25 @@ All five components are purely additive and leave DSH core untouched (see [desig
 | Lead method skill | `/skill lead-mode` (model-invocable) | Automatic or manual |
 | Team digest skill | `/skill team-digest` (before final wrap-up) | Automatic on multi-member/multi-round work |
 | Dependency check | `/lead-mode` | Run when dependencies look off |
-| Two opening reminders | Built into persona + startup warnings | Automatic |
+| Standing Lead instruction | `system prompt` section at `order 610` (`lead-*` roots only) | Automatic |
 
 ### 1. Lead presets (`lead-ptc` and `lead-cordis`)
 
-Lead changes workflow discipline rather than tool availability, so each preset copies an official baseline row for row:
+Lead changes workflow discipline rather than tool availability, so each preset copies an official baseline row for row, keeping only two necessary changes:
 
 | Preset | Plugin rows | Official baseline | Difference |
 |---|---|---|---|
-| `lead-ptc` | 24 | `ptc` (field by field) | Persona only |
-| `lead-cordis` | 23 | `cordis` / Create (field by field) | Persona; `skill-filesystem` without `customSkillDirs` |
+| `lead-ptc` | 24 | `ptc` (field by field) | `skill-filesystem` drops `customSkillDirs`; `tool-subagent` sets `agentPreset: ptc` |
+| `lead-cordis` | 23 | `cordis` / Create (field by field) | `skill-filesystem` drops `customSkillDirs`; `tool-subagent` sets `agentPreset: cordis` |
+
+The persona is identical to the official English baseline, so it is not a difference. The `tool-plugin-manager` row and `excludedSkills` (`lead-cordis` only) exist in the official presets too and are likewise not differences.
 
 - **`lead-ptc`**: Programmatic Tool Calling mode. Only `run_code` accepts direct tool calls; bash, file I/O, search, web, todo, skill, goal, plan, compaction, subagent, office, and `team_task_*` run via `tools.xxx()` inside TypeScript. Both `workflow` rows remain disabled as in official `ptc`.
-- **`lead-cordis`**: Direct-tool creator mode. Includes `tool-cordis`, the `planning` group, and active `workflow` rows for modifying DSH itself or developing plugins, while omitting `tool-executor-ptc` and `tool-office` just like official `cordis`.
+- **`lead-cordis`**: Direct-tool creator mode. Includes `tool-cordis`, the `planning` group, and active `workflow` rows for modifying DSH itself or developing plugins, while omitting the `ptc`-side `tool-registry-ptc` and `tool-document`.
 
-`lead-cordis` omits `customSkillDirs` because the official `!!js` expression resolves `@deepseek-ai/dsh-agent-preset` relative to `cordis.patch.yml`, which fails when loaded from an external plugin package. Consequently, `dsh-doc` is not included in `lead-cordis`'s filesystem skill list.
+Both presets omit `customSkillDirs` because the official `!!js` expression resolves `@deepseek-ai/dsh-agent-preset` relative to `cordis.patch.yml`, which fails when loaded from an external plugin package. Consequently, `dsh-doc` is not included in either preset's filesystem skill list.
 
-#### Four rules enforced in the persona
+#### Four rules enforced in the standing Lead instruction
 
 | Rule | Execution behavior |
 |---|---|
@@ -124,12 +126,16 @@ Section 1 opens with `主目标：达成/部分达成/未达成（N/M）` (falli
 
 Returns `success` when all dependencies are ready, or `error` with actionable instructions.
 
-### 5. Two opening reminders
+### 5. Standing Lead instruction
+
+Selecting a Lead preset makes the plugin register a 475-character instruction via `ctx.systemPrompt.section` (`name: lead-mode:role`, `order: 610`, i.e. ten slots after the host's `TEAM_POLICY`). It is injected only for `lead-*` root sessions; `subagent`/`subagent_fork` descendants receive `TEAMMATE_CLOSING_SECTION` (121 characters) instead, and official presets get nothing. When official Team is off, the instruction tells the model to stop and point at `/lead-mode`.
+
+Separately, a startup warning and `/lead-mode` address the user:
 
 | Channel | Audience | When shown |
 |---|---|---|
-| Persona segment 0 | Model | Every turn on `lead-ptc` or `lead-cordis` |
-| Startup warning & `/lead-mode` | User | On startup if `agentTeams` is absent, or when running `/lead-mode` |
+| Standing Lead instruction (`order 610`) | Model | Automatically on `lead-ptc` / `lead-cordis`, `lead-*` root sessions only |
+| Startup warning & `/lead-mode` | User | When the `skills` / `commands` / `agentTeams` services are missing, or on demand |
 
 On legacy hosts, the model halts instead of using `subagent` as a teammate replacement; on newer hosts where teammates use `subagent`, missing `team_task_*` still triggers a halt so the user turns on the Team collaboration switch.
 
@@ -140,14 +146,14 @@ This plugin bundles none of the following packages; they are provided by DSH (or
 | Package | Requirement | Provider | Impact if missing |
 |---|---|---|---|
 | `@deepseek-ai/dsh-experimental-agent-team-profile` | `0.2.2-rc.1` | User-installed on legacy hosts only | Legacy delegation unavailable; `/lead-mode` errors + startup warn |
-| `@deepseek-ai/dsh` | `>=0.2.2-rc.3` | Host | Install blocked |
-| `@deepseek-ai/cordis` | `^4.0.5` | Host | Install blocked |
-| `@deepseek-ai/schemastery` | `^3.18.5` | Host | Install blocked |
-| `@deepseek-ai/dsh-agent-preset-registry` | `>=0.2.2-rc.3` | Host | Presets inactive; `/lead-mode` reports unknown |
-| `@deepseek-ai/dsh-skill` | `>=0.2.2-rc.3` | Host | Skills skipped; startup warn |
-| `@deepseek-ai/dsh-commands` | `>=0.2.2-rc.3` | Host | `/lead-mode` skipped; startup warn |
+| `@deepseek-ai/dsh` | `^0.2.3-alpha.3` | Host | Install blocked |
+| `@deepseek-ai/cordis` | `^4.0.5 \|\| ^4.2.0-alpha.2` | Host | Install blocked |
+| `@deepseek-ai/schemastery` | `^3.18.5 \|\| ^3.20.0-alpha.2` | Host | Install blocked |
+| `@deepseek-ai/dsh-agent-preset-registry` | `^0.2.3-alpha.3` | Host | Presets inactive; `/lead-mode` reports unknown |
+| `@deepseek-ai/dsh-skill` | `^0.2.3-alpha.3` | Host | Skills skipped; startup warn |
+| `@deepseek-ai/dsh-commands` | `^0.2.3-alpha.3` | Host | `/lead-mode` skipped; startup warn |
 
-`package.json` sets `dshTarget` to `0.2.2-rc.3` for the newer host line. On newer hosts, `@deepseek-ai/dsh-experimental-agent-team-profile` is retired (`RETIRED_BUNDLES`) and must not be installed.
+`package.json` sets `dshTarget` to `0.2.3-alpha.3` for the newer host line and `engines.node` to `>=24.22.3`. On newer hosts, `@deepseek-ai/dsh-experimental-agent-team-profile` is retired (`RETIRED_BUNDLES`) and must not be installed.
 
 ## Why legacy install hints pin `@0.2.2-rc.1`
 
@@ -161,6 +167,6 @@ This plugin bundles none of the following packages; they are provided by DSH (or
 
 Omitting the version pulls `latest` (`0.1.5-alpha.2`), which silently installs via preflight yet fails to mount on 0.2.2 hosts (verified with `npm view @deepseek-ai/dsh-experimental-agent-team-profile version` returning `0.1.5-alpha.2`).
 
-Therefore, all legacy instructions in `/lead-mode`, startup warnings, and `SKILL.md` pin `@0.2.2-rc.1` (matching the legacy `next` tag, whereas `package.json` `dshTarget: 0.2.2-rc.3` targets the newer host baseline). Persona prefixes omit the command text to stay concise.
+Therefore, all legacy instructions in `/lead-mode`, startup warnings, and `SKILL.md` pin `@0.2.2-rc.1` (matching the legacy `next` tag, whereas `package.json` `dshTarget: 0.2.3-alpha.3` targets the newer host baseline). The standing Lead instruction (475 characters) omits the command text to stay concise.
 
 See [agent-teams.md](agent-teams.md) for the side-by-side generation matrix and parallelism rules.

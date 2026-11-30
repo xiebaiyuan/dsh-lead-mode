@@ -41,7 +41,7 @@ node scripts/validate-names.mjs --manifest ./dsh-plugin.naming.json
 node scripts/check-patch.mjs
 ```
 
-注意：`node --test test` 目录形式仅支持 Node 22+；Node 20 需要用 `test/*.test.mjs` glob 展开。CI 在 Node 20 与 22 双版本上验证，并检查 `docs/`、`test/`、`.github/`、`scripts/`、`references/` 不会混入 npm 包。
+注意：`node --test test` 的目录形式在 Node 24 上不可用，会报 `Cannot find module '/…/test'`（目录被当成模块路径解析）；Node 26 才支持传入目录并递归。因此 `package.json` 保留 `test/*.test.mjs` glob 展开。CI 在 Node 24 与 26 上验证，并检查 `docs/`、`test/`、`.github/`、`scripts/`、`references/` 不会混入 npm 包。
 
 ## 发布新版本
 

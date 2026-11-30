@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { LEAD_ROLE_SECTION } from '../lib/index.js'
 import { parseYamlLite } from '../test/support/yaml-lite.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -28,11 +29,23 @@ if (entries.length === 0) {
 // 两个预置：lead-ptc 与 lead-cordis（创造）。少一个或多一个都要红，
 // 因为 lib/index.js 的 /lead-mode 报告和 README 都按两个来写。
 const EXPECTED_PRESET_IDS = ['lead-ptc', 'lead-cordis']
+const EXPECTED_CHILD_PRESETS = {
+  'lead-ptc': 'ptc',
+  'lead-cordis': 'cordis',
+}
+
 const presets = entries.filter((e) => e.name === '@deepseek-ai/dsh-agent-preset')
 if (presets.length !== EXPECTED_PRESET_IDS.length) {
   throw new Error(
     `期望 ${EXPECTED_PRESET_IDS.length} 行 @deepseek-ai/dsh-agent-preset，实际 ${presets.length} 行`,
   )
+}
+
+if (typeof LEAD_ROLE_SECTION !== 'string' || LEAD_ROLE_SECTION.trim().length === 0) {
+  throw new Error('lib/index.js 的 LEAD_ROLE_SECTION 缺失或为空')
+}
+if (LEAD_ROLE_SECTION.trim().length >= 480) {
+  throw new Error(`LEAD_ROLE_SECTION 有 ${LEAD_ROLE_SECTION.trim().length} 字；上限 479 字，到 480 就报错`)
 }
 
 const summary = []
@@ -65,8 +78,15 @@ for (const preset of presets) {
   if (typeof prefix !== 'string' || prefix.trim().length === 0) {
     throw new Error(`${id} 的 persona.config.prefix 缺失或为空`)
   }
-  if (prefix.trim().length >= 480) {
-    throw new Error(`${id} 的 persona prefix 有 ${prefix.trim().length} 字；上限 479 字，到 480 就报错`)
+
+  const delegation = plugins.find((p) => p.id === 'delegation')
+  const toolSubagent = Array.isArray(delegation?.config)
+    ? delegation.config.find((p) => p.id === 'tool-subagent')
+    : undefined
+  if (toolSubagent?.config?.agentPreset !== EXPECTED_CHILD_PRESETS[id]) {
+    throw new Error(
+      `${id} 的 delegation.tool-subagent.config.agentPreset 期望 ${EXPECTED_CHILD_PRESETS[id]}，实际 ${JSON.stringify(toolSubagent?.config?.agentPreset)}`,
+    )
   }
 
   const order = preset.config?.order
@@ -82,4 +102,4 @@ for (const id of EXPECTED_PRESET_IDS) {
   if (!seen.has(id)) throw new Error(`缺少预置 ${id}`)
 }
 
-console.log(`patch OK: ${entries.length} 行 insert；${summary.join('；')}`)
+console.log(`patch OK: ${entries.length} 行 insert；${summary.join('；')}；LEAD_ROLE_SECTION ${LEAD_ROLE_SECTION.trim().length} 字`)

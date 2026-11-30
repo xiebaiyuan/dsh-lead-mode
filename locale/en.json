@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Lead mode (dsh-lead-mode)",
+    "description": "Adds two extra presets (Lead · PTC and Lead · Creator) for DeepSeek Harness with automatic official Team enablement, root/child persona isolation, and standalone lead-mode and team-digest skills."
+  }
+}

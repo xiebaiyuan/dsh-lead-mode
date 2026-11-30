@@ -10,13 +10,15 @@
 //   - `key: value` 标量（单引号 / 双引号 / 裸值）
 //   - `key: |` 字面块（preset 里 plan-mode 的 section 用到）
 //   - `!!js <expr>` → { __jsExpr: '<expr>' }，与宿主一致
-//   - 行内标量序列项（`- !!js <expr>`、`- 'a'`），官方 cordis 预置的
+//   - 行内标量序列项（`- !!js <expr>`、`- 'a'`），官方预置的
 //     skill-filesystem.customSkillDirs 就是这种写法
+//   - 单层行内标量数组（`[a, b]`），官方 cordis 预置的
+//     tool-skill.config.excludedSkills 就是这种写法
 //   - 布尔 true/false、null、整数
 //   - 注释与空行
 //
 // 不支持（遇到会显式抛错，不静默猜）：
-//   - 流式写法 `{a: 1}` / `[1, 2]`
+//   - 行内映射 `{a: 1}` 与嵌套流式数组 `[[1], [2]]` / `[{a: 1}]`
 //   - 锚点、别名、多文档
 //   - `- - a` 这种序列套序列的行内写法
 
@@ -62,8 +64,42 @@ function unquote(text) {
   return text;
 }
 
+function parseInlineArray(raw, blocks) {
+  const inner = raw.slice(1, -1).trim();
+  if (inner === '') return [];
+  if (/[{}[\]]/.test(inner)) {
+    throw new YamlLiteError(`不支持嵌套流式数组或映射：${raw}`);
+  }
+  const items = [];
+  let quote = null;
+  let start = 0;
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      continue;
+    }
+    if (ch === ',') {
+      const part = inner.slice(start, i).trim();
+      if (part === '') throw new YamlLiteError(`流式数组存在空项：${raw}`);
+      items.push(parseScalar(part, blocks));
+      start = i + 1;
+    }
+  }
+  if (quote !== null) throw new YamlLiteError(`流式数组引号未闭合：${raw}`);
+  const tail = inner.slice(start).trim();
+  if (tail === '') throw new YamlLiteError(`流式数组存在尾随逗号：${raw}`);
+  items.push(parseScalar(tail, blocks));
+  return items;
+}
+
 function parseScalar(text, blocks) {
   const raw = text.trim();
+  if (raw.startsWith('[') && raw.endsWith(']')) return parseInlineArray(raw, blocks);
   if (raw.startsWith('!!js ')) return { __jsExpr: raw.slice(5).trim() };
   if (raw === '!!js') throw new YamlLiteError('!!js 后面没有表达式');
   if (raw.startsWith(BLOCK)) {

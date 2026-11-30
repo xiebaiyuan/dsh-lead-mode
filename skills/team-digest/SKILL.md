@@ -193,7 +193,7 @@ session_event_search({ session_id: '<成员 id>', event_types: ['assistant/messa
 | `wait_agent` 仅返回 `{timedOut}`（老一代多一个 `noProgress`） | 不携带任何成员消息，不从其返回值取结论 |
 | 宿主无内置汇总工具 | 汇总由 Lead 按六块骨架自行组织，无现成模板命令可调 |
 | 压缩事件（`compaction/start` 等）均为 log-only | 检索必须显式传 `surfaces: ['log-only']`，否则查不到 |
-| 成员上限 `maxMembers` 仅老一代可读（新一代拒绝此配置键） | 老一代名字永不释放，创建失败同样占用一个成员上限；新一代读不到上限，不写猜测数字 |
+| 成员上限 | 新一代 `list_agents` 直接返回 `{ running, limit, agents }` 共享并发容量；老一代仅 `maxMembers` 可读且名字永不释放、创建失败同样计入 |
 
 ## 写作口径
 

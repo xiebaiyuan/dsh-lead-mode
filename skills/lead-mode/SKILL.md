@@ -218,13 +218,14 @@ PTC 下的调用形状、报错与并发读法见 `references/ptc-calls.md`；na
 | `description` | 必填。三到五个词的职责，显示用 |
 | `prompt` | 必填。全部指令，写法见 §5.1 |
 | `name` | 可选。小写字母、数字、连字符，字母开头，最长 32 个字符。同一棵树内唯一，`lead` 留给根不可用。省略时按 `agent-1`、`agent-2` 顺序自动命名 |
-| `cwd` | 可选。子代理初始工作目录，省略则继承你的目录 |
-| `provider` / `model` / `reasoning_effort` | 可选。按成员挑模型，规则见 §8.4 |
-| `agent_preset` | 可选。仅宿主开放预置选择时出现，本插件预置未开启 |
+| `provider` / `model` / `reasoning_effort` | 可选。按成员挑模型，规则见 §8.4；未传且宿主设了 `defaultModel` 时优先走 `defaultModel`，否则继承父模型 |
+| `agent_preset` | 可选。本插件 `lead-ptc` / `lead-cordis` 已默认将 `subagent` 子级指向官方 `ptc` / `cordis`（避免继承 Lead 禁写人设） |
+
+注意：`subagent` 无 `cwd` 参数，子级自动从调用者当前工作区目录启动；并行修改需物理隔离目录时可在子任务中配合官方 `enter_worktree`（见 §9.1）。
 
 命名规则与老一代不同：名称空出即可复用，仅要求同一棵树内唯一；建成员前仍先调 `list_agents` 检查重名。
 
-新成员默认看不到你的历史（同老一代 `fresh`）。需要它继承**你已完成回合**的上下文时改用 `subagent_fork`（参数同上；它与按成员挑模型互斥，规则见 §6）。
+新成员默认看不到你的历史（同老一代 `fresh`）。需要它继承**你已完成回合**的上下文时改用 `subagent_fork`（参数同上；它与按成员挑模型及 `agent_preset` 互斥，规则见 §6）；在 `lead-ptc`/`lead-cordis` 下由宿主动态分流隔离人设。
 
 ### 8.2 发消息、续聊、打断
 
@@ -234,7 +235,7 @@ PTC 下的调用形状、报错与并发读法见 `references/ptc-calls.md`；na
 
 ### 8.3 名册与状态
 
-`list_agents({})` 返回整棵树（从根开始，含你自身这一行），每行结构为 `{ name, status, description? }`。
+`list_agents({})` 返回 `{ running, limit, agents }`（文本首行先报 `Subagent capacity: running=X, limit=Y`）：`agents` 为整棵树（从根开始，含你自身这一行），每行结构为 `{ name, status, description? }`。
 
 - 后代名称为从根算起的路径（如 `reviewer/checker`）；根固定为 `lead`。
 - 可直接给树中任意其他成员发 `send_message`。
@@ -251,7 +252,7 @@ PTC 下的调用形状、报错与并发读法见 `references/ptc-calls.md`；na
 
 完成通知：成员收尾通知自动送达并带回其最终答复，格式仍适用「Its closing message:」与 §5.2 的发送前省略规则。
 
-成员上限：新一代读不到 `maxMembers` 配置键，汇总与答复中不写猜测数字。
+成员上限：新一代直接读 `list_agents({})` 返回的 `running` / `limit` 共享并发容量（含运行中、空闲驻留、停止中与外部子代理）；当 `running >= limit` 时不继续新建，优先复用 `inactive` 成员（§6.1）。老一代仍看 `/lead-mode` 报的 `maxMembers`。
 
 ### 8.4 按成员挑模型
 
@@ -274,7 +275,7 @@ Lead 与所有成员共享同一工作目录，任一成员的改动对所有人
 
 派活前先切清写作用域，一人一块。可并行的同时派出；有依赖的用 `team_task_create` 的 `blocked_by` 串起。
 
-写作用域确有重叠时，在任务单 `description` 中写明重叠范围与先后顺序，由 Lead 显式协调而非交由成员协商。作用域仅作约定提示，不构成锁（bash、格式化工具、代码生成器都会绕开文件版本检查），因此收尾须派未参与实现的成员核查最终 diff。
+写作用域确有重叠时，在任务单 `description` 中写明重叠范围与先后顺序，由 Lead 显式协调而非交由成员协商。作用域仅作约定提示，不构成锁（bash、格式化工具、代码生成器都会绕开文件版本检查），因此收尾须派未参与实现的成员核查最终 diff。若宿主已启用官方「变更请求与工作树」（工具清单含 `enter_worktree` / `exit_worktree`），写作用域难以按文件拆开的并行大改可由成员先调 `enter_worktree` 进入独立 Git 工作树实现并自验，结束后再统一合并与验收。
 
 ### 9.2 能并行的就一起派
 
@@ -309,7 +310,7 @@ Lead 与所有成员共享同一工作目录，任一成员的改动对所有人
 
 本仓库示例：给 skill 增加并行指引时，正文现有口径、`test/` 已有字面断言、两份 README 是三处互不相关的材料，三路只读并行派发；三路返回后再动笔，且写入时只改 `skills/lead-mode/SKILL.md`，不碰测试。若只需核对正文一节，交给一名成员查完即可。
 
-一次派发数量以通过上表三条判据的块数为准，唯一硬上限是成员上限：老一代看 `/lead-mode` 报的 `maxMembers`，新一代读不到上限，不写猜测数字。
+一次派发数量以通过上表三条判据的块数为准，唯一硬上限是并发与成员上限：新一代先调 `list_agents` 读取 `{ running, limit }` 共享并发容量（老一代看 `/lead-mode` 报的 `maxMembers`）。
 
 每块任务单写齐四要素：**级别与服务判据 `#k`、名字、写作用域、判据**；四者齐全再派出，避免成员自猜边界导致返工。
 
@@ -337,15 +338,15 @@ Lead 与所有成员共享同一工作目录，任一成员的改动对所有人
 4. 执行任务。
 5. `team_task_update` 用最新 `expected_revision` 执行 `complete`。
 
-建任务调 `team_task_create`：`subject`、`description` 必填，可选 `blocked_by` 与 `write_scopes`（填目录或文件前缀，切法见 §9.1）。`description` 即完整规格，写全边界与判据以减少返问。
+建任务调 `team_task_create`：`subject`、`description` 必填，可选 `blocked_by` 与 `write_scopes`（填相对工作区根目录的文件或目录前缀，**禁止绝对路径或 `..`**；不改文件时省略或传 `[]`）。`description` 即完整规格，写全边界与判据以减少返问。
 
 `expected_revision` 不匹配表示任务已被并发修改（CAS 冲突时直接报错，不静默覆盖）：先重新 `team_task_get` 取最新 `revision` 再操作，不强行重试。
 
-`team_task_update` 支持 8 个 `action`：`claim`、`release`、`edit`（改 `subject`/`description`/`write_scopes`）、`set_dependencies`、`complete`、`reopen`、`reassign`（仅根 agent 可改派）、`delete`。
+`team_task_update` 支持 8 个 `action`：`claim`、`release`、`edit`（改 `subject`/`description`/`write_scopes`；`write_scopes` 省略保留现有、传 `[]` 清空）、`set_dependencies`、`complete`、`reopen`、`reassign`（仅根 agent 可改派）、`delete`。
 
 任务板仅是过程记录，不作为唤醒通道（见 §5.3）。新一代在 owner 上的四项差异：
 
-- 任务视图里的判据字段为 `ownerId`（老一代为 `ownerName`）。
+- 工具返回视图已将 `ownerId` 映射为 `owner`（老一代为 `ownerName`，服务底层仍存 `ownerId`）。
 - `owner` 填成员名或 session id 均可。
 - 根 agent（`lead`）可将任务改派给自己或任何可续聊后代；其他成员仅能 `claim` 就绪任务。
 - 就绪状态与任务变更均不启动或唤醒成员，催动成员处理任务须调 `send_message`。

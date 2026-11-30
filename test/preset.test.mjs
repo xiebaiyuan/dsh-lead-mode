@@ -1,16 +1,12 @@
-// 预置结构断言。
+// 预置结构与 Lead 角色段断言。
 //
-// 这些断言守的是「提醒用户开官方 Team 模式」这条需求的通道 A：
-// persona prefix 会进 system prompt 的 DEPLOYMENT_PERSONA_PREFIX 段（order 0），
-// 模型一定看得见。所以 prefix 里那几句提醒必须真的在，且不能被别的段遮掉。
-//
-// 两个预置，守同一条回归线：lead-ptc 与官方 ptc 预置行 id 集合必须完全相同，
-// lead-cordis 与官方 cordis（创造）预置行 id 集合必须完全相同。这个插件只该改
-// persona，别的一律照抄。谁往预置里塞东西，这里就红。
-//
-// lead-cordis 有且只有一处在 fixture 之外：官方 cordis 的 skill-filesystem 行
-// 带一条用 patch 文件 baseUrl 解析的 customSkillDirs，从本插件包的位置解析不到
-// 宿主包，照抄会抛错。所以那一行必须不带它，见下方专门用例。
+// 1. 两个额外预置（lead-ptc 与 lead-cordis）必须逐行镜像 0.2.3-alpha.3 官方
+//    ptc / cordis 预置，保持官方英文 persona 基线，只在两处做有文档记录的偏离：
+//    - skill-filesystem 省略 customSkillDirs（依赖 baseUrl 解析宿主包，外部包会抛错）；
+//    - delegation.tool-subagent 配置 agentPreset（ptc / cordis），让 spawn 成员
+//      直接运行干净的官方预置。
+// 2. Lead 指挥指令（LEAD_ROLE_SECTION）改由 lib/index.js 通过 systemPrompt.section
+//    按「lead-* 预置 + 根 Agent」动态注入，因此不再出现在静态 persona 里。
 
 import { readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
@@ -18,6 +14,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 
+import { LEAD_ROLE_SECTION, TEAMMATE_CLOSING_SECTION } from '../lib/index.js'
 import { parseYamlLite } from './support/yaml-lite.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -25,7 +22,7 @@ const patchPath = resolve(repoRoot, 'cordis.patch.yml')
 const ptcFixturePath = resolve(repoRoot, 'test/fixtures/ptc-preset.yml')
 const createFixturePath = resolve(repoRoot, 'test/fixtures/cordis-preset.yml')
 
-/** 官方 profile 包的版本。prefix 与命令文本都要带，防止被改成裸包名。 */
+/** 官方 profile 包的版本。skill 的老宿主退回命令文本要带，防止被改成裸包名。 */
 const TEAM_VERSION = '0.2.2-rc.1'
 
 /** Team 运行时的三个包。它们属宿主平面，不该出现在本插件的 patch 里。 */
@@ -38,8 +35,9 @@ const TEAM_RUNTIME_PACKAGES = [
 /**
  * 两个预置各自的期望值，外加要对照的官方 fixture 与豁免行。
  *
- * `skip` 里的行不参与逐字段比较：persona 是唯一允许改的；skill-filesystem
- * 在 lead-cordis 上少一个字段，理由见文件头。
+ * `skip` 里的行走专门断言：
+ * - `skill-filesystem` 在两个预置上都不带 `customSkillDirs`；
+ * - `delegation` 仅在 `tool-subagent.config` 多出一个 `agentPreset`。
  */
 const PRESETS = [
   {
@@ -48,7 +46,8 @@ const PRESETS = [
     name: 'Lead · PTC',
     order: 5,
     fixture: ptcFixturePath,
-    skip: ['persona'],
+    childPreset: 'ptc',
+    skip: ['skill-filesystem', 'delegation'],
   },
   {
     loaderId: 'preset-lead-cordis',
@@ -56,7 +55,8 @@ const PRESETS = [
     name: 'Lead · 创造',
     order: 6,
     fixture: createFixturePath,
-    skip: ['persona', 'skill-filesystem'],
+    childPreset: 'cordis',
+    skip: ['skill-filesystem', 'delegation'],
   },
 ]
 
@@ -108,9 +108,6 @@ test('两个 agent-preset 行都在，loader id / config id / name / order 各�
 })
 
 test('patch 里有本插件自己的 host 半边行', async () => {
-  // 关键结构：bundle patch 只挂 @deepseek-ai/dsh-agent-preset 的话，
-  // lib/index.js 永远不会被加载，skill 和 /lead-mode 命令都是死代码。
-  // 所以必须另有一行把包名本身挂上。
   const pkg = JSON.parse(await readFile(resolve(repoRoot, 'package.json'), 'utf8'))
   const { entries } = findLeadPresets(await loadPatch())
   const selfRows = entries.filter((entry) => entry.name === pkg.name)
@@ -118,117 +115,73 @@ test('patch 里有本插件自己的 host 半边行', async () => {
   assert.equal(selfRows[0].id, pkg.name, 'host 半边行的 id 与包名一致')
 })
 
-test('两个预置里 persona 各恰好一次，不被 shadow', async () => {
+test('两个预置里 persona 各恰好一次，保持官方英文基线不被静态 Lead 人设污染', async () => {
   const { byId } = findLeadPresets(await loadPatch())
   for (const expected of PRESETS) {
     const preset = byId.get(expected.id)
     const personas = preset.config.plugins.filter((row) => row.name === '@deepseek-ai/dsh-persona')
     assert.equal(personas.length, 1, `${expected.id} 顶层 persona 必须恰好 1 行`)
-    // 摊平后也只该有 1 行，组里再塞一份同样会覆盖掉前缀
     const all = flatten(preset.config.plugins)
     assert.equal(
       all.filter((row) => row.name === '@deepseek-ai/dsh-persona').length,
       1,
       `${expected.id} 整棵树里 persona 必须恰好 1 行`,
     )
+    const prefix = personas[0].config?.prefix ?? ''
+    assert.ok(!prefix.includes('不自己写代码'), `${expected.id} 的静态 persona 不能再写 Lead 禁写人设`)
   }
 })
 
-test('persona prefix 只留短指针：判定 + 停手 + 派活规矩，不带完整安装命令', async () => {
-  const { byId } = findLeadPresets(await loadPatch())
-  const prefixes = new Map()
+test('LEAD_ROLE_SECTION 只留短指针：判定 + 停手 + 派活规矩，不带完整安装命令', () => {
+  const prefix = LEAD_ROLE_SECTION
+  assert.equal(typeof prefix, 'string', 'LEAD_ROLE_SECTION 必须是字符串')
+  assert.ok(prefix.trim().length > 0, 'LEAD_ROLE_SECTION 不能为空')
 
-  for (const expected of PRESETS) {
-    const preset = byId.get(expected.id)
-    const persona = preset.config.plugins.find((row) => row.name === '@deepseek-ai/dsh-persona')
-    const prefix = persona.config?.prefix
-    assert.equal(typeof prefix, 'string', `${expected.id} 的 persona.config.prefix 必须是字符串`)
-    assert.ok(prefix.trim().length > 0, `${expected.id} 的 prefix 不能为空`)
-    prefixes.set(expected.id, prefix)
+  assert.ok(prefix.includes('lead-mode'), 'LEAD_ROLE_SECTION 要指向 lead-mode skill 或命令')
+  assert.ok(prefix.includes('team_task_'), 'LEAD_ROLE_SECTION 要给出缺工具的判据')
+  assert.ok(prefix.includes('Agent Teams'), 'LEAD_ROLE_SECTION 必须提到 Agent Teams')
+  assert.ok(prefix.includes('/lead-mode'), 'LEAD_ROLE_SECTION 要让用户去敲 /lead-mode')
+  assert.ok(prefix.includes('list_subagent_models'), 'LEAD_ROLE_SECTION 要指定派活时从可选清单选模型')
+  assert.ok(prefix.includes('provider/model'), 'LEAD_ROLE_SECTION 要写明挑的是 provider/model 这一对')
 
-    // 模型得知道六件事：先加载 lead-mode skill、缺工具时按 team_task_ 判断并停下、
-    // 认得出 Agent Teams、让用户敲 /lead-mode、派活先 list_subagent_models 挑
-    // provider/model，以及挑的正是这一对。
-    assert.ok(prefix.includes('lead-mode'), 'prefix 要指向 lead-mode skill 或命令')
-    assert.ok(prefix.includes('team_task_'), 'prefix 要给出缺工具的判据')
-    assert.ok(prefix.includes('Agent Teams'), 'prefix 必须提到 Agent Teams')
-    assert.ok(prefix.includes('/lead-mode'), 'prefix 要让用户去敲 /lead-mode')
-    assert.ok(prefix.includes('list_subagent_models'), 'prefix 要指定派活时从可选清单选模型')
-    assert.ok(prefix.includes('provider/model'), 'prefix 要写明挑的是 provider/model 这一对')
+  assert.ok(prefix.includes('只做决策'), 'LEAD_ROLE_SECTION 要写明 Lead 只做决策')
+  assert.ok(prefix.includes('不自己写代码'), 'LEAD_ROLE_SECTION 要写明 Lead 不自己写代码')
 
-    // Lead 默认只决策和派活
-    assert.ok(prefix.includes('只做决策'), 'prefix 要写明 Lead 只做决策')
-    assert.ok(prefix.includes('不自己写代码'), 'prefix 要写明 Lead 不自己写代码')
+  assert.ok(prefix.includes('判据要具体'), 'LEAD_ROLE_SECTION 要写明判据要具体')
+  assert.ok(prefix.includes('不自己补位'), 'LEAD_ROLE_SECTION 要写明退回返工不自己补位')
 
-    // 标准定高但不亲力亲为：判据要能核对，退回返工由成员做。
-    // 锁的是可执行那条（判据要具体）与方向（不自己补位），不是「标准要严」这类标签词。
-    assert.ok(prefix.includes('判据要具体'), 'prefix 要写明判据要具体，不能只写「标准要严」')
-    assert.ok(prefix.includes('不自己补位'), 'prefix 要写明退回返工不自己补位')
+  assert.ok(prefix.includes('派完活'), 'LEAD_ROLE_SECTION 要写明派完活就结束回合')
+  assert.ok(prefix.includes('不 `wait_agent`'), 'LEAD_ROLE_SECTION 要直接禁掉 wait_agent')
+  assert.ok(prefix.includes('send_message'), 'LEAD_ROLE_SECTION 要给出替代手段 send_message')
 
-    // 派完活不许等：Team 是消息驱动，wait_agent 只等自己收件箱，白耗 run_code 预算。
-    assert.ok(prefix.includes('派完活'), 'prefix 要写明派完活就结束回合')
-    assert.ok(
-      prefix.includes('不 `wait_agent`'),
-      'prefix 要直接禁掉 wait_agent，不能只写「尽量别等」',
-    )
-    assert.ok(prefix.includes('send_message'), 'prefix 要给出替代手段 send_message')
+  assert.ok(prefix.includes('一次派完'), 'LEAD_ROLE_SECTION 要写明值得并行的活一次派完')
+  assert.ok(prefix.includes('并行'), 'LEAD_ROLE_SECTION 的 skill 指针要带「并行」这一项')
 
-    // 并行是默认动作：用户反馈「不容易派发并行任务」，persona 不写就没人并行。
-    // 锁两条：互不依赖的活一次派完（P4），skill 指针里带「并行」（P2）。
-    assert.ok(prefix.includes('一次派完'), 'prefix 要写明互不依赖的活一次派完，别一件一件等')
-    assert.ok(prefix.includes('并行'), 'prefix 的 skill 指针要带「并行」这一项')
-
-    // 反向断言：完整命令与版本说明不进每轮上下文（issue #1）。
-    // 它们由 /lead-mode 输出与 lead-mode skill 承担。
-    assert.ok(!prefix.includes('dsh plugin'), 'prefix 不该再带完整安装命令')
-    assert.ok(!prefix.includes('0.1.5-alpha.2'), 'prefix 不该再带 dist-tag 说明')
-    assert.ok(!prefix.includes('spawn_teammate'), 'prefix 不该再写两代工具的逐个参数')
-    assert.ok(
-      prefix.trim().length < 480,
-      `prefix 是每轮都进上下文的常驻文本，必须短；${expected.id} 现在 ${prefix.trim().length} 字`,
-    )
-  }
-
-  // 两个预置的 persona 必须逐字相同：Lead 的方法是同一套，只有能力面不同。
-  assert.equal(
-    prefixes.get('lead-ptc'),
-    prefixes.get('lead-cordis'),
-    'lead-ptc 与 lead-cordis 的 persona 必须完全一致',
+  assert.ok(!prefix.includes('dsh plugin'), 'LEAD_ROLE_SECTION 不该再带完整安装命令')
+  assert.ok(!prefix.includes('0.1.5-alpha.2'), 'LEAD_ROLE_SECTION 不该再带 dist-tag 说明')
+  assert.ok(!prefix.includes('spawn_teammate'), 'LEAD_ROLE_SECTION 不该再写两代工具的逐个参数')
+  assert.ok(
+    prefix.trim().length < 480,
+    `LEAD_ROLE_SECTION 是根会话常驻段，必须短；现在 ${prefix.trim().length} 字`,
   )
 })
 
-test('persona prefix 要求成员第一步建工作日志', async () => {
-  const { byId } = findLeadPresets(await loadPatch())
-  for (const expected of PRESETS) {
-    const persona = byId
-      .get(expected.id)
-      .config.plugins.find((row) => row.name === '@deepseek-ai/dsh-persona')
-    const prefix = persona.config?.prefix
-    assert.equal(typeof prefix, 'string', 'persona.config.prefix 必须是字符串')
-
-    assert.ok(prefix.includes('worklog-'), 'prefix 必须给出工作日志的文件名约定 worklog-')
-    assert.ok(prefix.includes('.scratch/'), 'prefix 必须给出工作日志的所在目录 .scratch/')
-    assert.ok(
-      /第一步|第一件事/.test(prefix),
-      'prefix 必须写明建工作日志是成员第一步要做的事',
-    )
-  }
+test('LEAD_ROLE_SECTION 要求成员第一步建工作日志并锁定主目标与长程指针', () => {
+  const prefix = LEAD_ROLE_SECTION
+  assert.ok(prefix.includes('worklog-'), '必须给出工作日志文件名约定 worklog-')
+  assert.ok(prefix.includes('.scratch/'), '必须给出工作日志所在目录 .scratch/')
+  assert.ok(/第一步|第一件事/.test(prefix), '必须写明建工作日志是成员第一步要做的事')
+  assert.ok(prefix.includes('先保主目标'), '必须写明「先保主目标」')
+  assert.ok(prefix.includes('遗留'), '必须写明枝节记「遗留」')
+  assert.ok(prefix.includes('自规划与闭环'), '必须带「自规划与闭环」')
+  assert.ok(prefix.includes('长程止损'), '必须带「长程止损」')
 })
 
-test('persona prefix 锁定主目标优先、遗留与长程止损指针', async () => {
-  const { byId } = findLeadPresets(await loadPatch())
-  for (const expected of PRESETS) {
-    const persona = byId
-      .get(expected.id)
-      .config.plugins.find((row) => row.name === '@deepseek-ai/dsh-persona')
-    const prefix = persona.config?.prefix
-    assert.equal(typeof prefix, 'string', `${expected.id} 的 persona.config.prefix 必须是字符串`)
-
-    assert.ok(prefix.includes('先保主目标'), `${expected.id}: prefix 必须写明「先保主目标」`)
-    assert.ok(prefix.includes('遗留'), `${expected.id}: prefix 必须写明枝节记「遗留」`)
-    assert.ok(prefix.includes('自规划与闭环'), `${expected.id}: prefix 的 skill 指针必须带「自规划与闭环」`)
-    assert.ok(prefix.includes('长程止损'), `${expected.id}: prefix 的 skill 指针必须带「长程止损」`)
-  }
+test('TEAMMATE_CLOSING_SECTION 不含禁写指令，并要求工作日志与四块收尾', () => {
+  assert.equal(typeof TEAMMATE_CLOSING_SECTION, 'string')
+  assert.ok(!TEAMMATE_CLOSING_SECTION.includes('不自己写代码'), '子代理段绝不能包含 Lead 禁写指令')
+  assert.ok(TEAMMATE_CLOSING_SECTION.includes('worklog-'), '子代理段要提醒先建 worklog-')
+  assert.ok(TEAMMATE_CLOSING_SECTION.includes('结论 / 文件清单 / 验收输出 / 偏离规格的地方'), '子代理段要锁定四块收尾格式')
 })
 
 test('完整安装命令与版本号在 skill 里，没丢', async () => {
@@ -257,7 +210,7 @@ test('每个预置的行 id 集合与对应官方预置完全相同', async () =
   }
 })
 
-test('除 persona（以及 lead-cordis 的 skill-filesystem）外，行与 fixture 逐字段一致', async () => {
+test('除 skill-filesystem 与 delegation.tool-subagent.agentPreset 外，其余行与官方 0.2.3-alpha.3 fixture 逐字段一致', async () => {
   const { byId } = findLeadPresets(await loadPatch())
   for (const expected of PRESETS) {
     const presetPlugins = byId.get(expected.id).config.plugins
@@ -270,28 +223,57 @@ test('除 persona（以及 lead-cordis 的 skill-filesystem）外，行与 fixtu
       assert.ok(actual !== undefined, `${expected.id} 缺少行 ${fixtureRow.id}`)
       assert.deepEqual(actual, fixtureRow, `${expected.id} 的行 ${fixtureRow.id} 与官方预置不一致`)
     }
+
+    // 校验 delegation 组：除 tool-subagent 多了 agentPreset，其余子行必须与 fixture 完全一致
+    const actualDelegation = leadById.get('delegation')
+    const fixtureDelegation = fixturePlugins.find((row) => row.id === 'delegation')
+    assert.deepEqual(actualDelegation.isolate, fixtureDelegation.isolate)
+    assert.equal(actualDelegation.config.length, fixtureDelegation.config.length)
+    for (let i = 0; i < fixtureDelegation.config.length; i++) {
+      const fChild = fixtureDelegation.config[i]
+      const aChild = actualDelegation.config[i]
+      if (fChild.id === 'tool-subagent') {
+        assert.deepEqual(
+          aChild,
+          { ...fChild, config: { ...fChild.config, agentPreset: expected.childPreset } },
+          `${expected.id} 的 tool-subagent 只应增加 agentPreset=${expected.childPreset}`,
+        )
+      } else {
+        assert.deepEqual(aChild, fChild, `${expected.id} delegation 子行 ${fChild.id} 与官方不一致`)
+      }
+    }
   }
 })
 
-test('lead-cordis 的 skill-filesystem 不带 customSkillDirs，并写明原因', async () => {
+test('lead-ptc 与 lead-cordis 已同步 0.2.3-alpha.3 包名并省略 customSkillDirs', async () => {
   const { byId } = findLeadPresets(await loadPatch())
-  const row = byId
-    .get('lead-cordis')
-    .config.plugins.find((candidate) => candidate.id === 'skill-filesystem')
-  assert.ok(row !== undefined, 'lead-cordis 必须挂 skill-filesystem')
-  assert.equal(row.name, '@deepseek-ai/dsh-skill-filesystem')
-  assert.equal(row.config, undefined, '不能带 config：customSkillDirs 的 !!js 从本包解析不到宿主包')
-
-  // 注释里要留原因，别让下一个人"顺手补回来"。
   const raw = await readFile(patchPath, 'utf8')
-  const at = raw.indexOf('preset-lead-cordis')
-  assert.ok(at > 0, 'patch 里要有 preset-lead-cordis')
-  const tail = raw.slice(at)
-  assert.ok(
-    tail.includes('customSkillDirs'),
-    'lead-cordis 附近要有一段注释解释为什么不带 customSkillDirs',
-  )
-  assert.ok(tail.includes('baseUrl'), '注释要点名 baseUrl 这个解析前提')
+
+  for (const expected of PRESETS) {
+    const plugins = byId.get(expected.id).config.plugins
+    const skillFs = plugins.find((candidate) => candidate.id === 'skill-filesystem')
+    assert.ok(skillFs !== undefined, `${expected.id} 必须挂 skill-filesystem`)
+    assert.equal(skillFs.name, '@deepseek-ai/dsh-skill-filesystem')
+    assert.equal(skillFs.config, undefined, `${expected.id} 不能带 customSkillDirs：外部包解析不到宿主包`)
+
+    const toolFs = plugins.find((candidate) => candidate.id === 'tool-fs')
+    assert.equal(toolFs.config, undefined, `${expected.id} 的 tool-fs 应遵循官方默认开启 applyPatch`)
+  }
+
+  const ptcIds = byId.get('lead-ptc').config.plugins.map((row) => row.id)
+  assert.ok(ptcIds.includes('tool-registry-ptc'), 'lead-ptc 必须使用 tool-registry-ptc')
+  assert.ok(ptcIds.includes('tool-document'), 'lead-ptc 必须使用 tool-document')
+  assert.ok(!ptcIds.includes('tool-executor-ptc'), 'lead-ptc 不应残留已移除的 tool-executor-ptc')
+  assert.ok(!ptcIds.includes('tool-office'), 'lead-ptc 不应残留已改名的 tool-office')
+
+  const cordisSkill = byId.get('lead-cordis').config.plugins.find((row) => row.id === 'tool-skill')
+  assert.deepEqual(cordisSkill.config?.excludedSkills, ['official-plugins', 'personalized-pages'])
+
+  const ptcAt = raw.indexOf('preset-lead-ptc')
+  const cordisAt = raw.indexOf('preset-lead-cordis')
+  assert.ok(ptcAt > 0 && cordisAt > ptcAt)
+  assert.ok(raw.slice(ptcAt, cordisAt).includes('customSkillDirs') && raw.slice(ptcAt, cordisAt).includes('baseUrl'))
+  assert.ok(raw.slice(cordisAt).includes('customSkillDirs') && raw.slice(cordisAt).includes('baseUrl'))
 })
 
 test('分组行保留 isolate realm，分组集合与官方预置一致', async () => {

@@ -24,7 +24,7 @@ dsh plugin --profile <你的 profile 名> add https://github.com/xiebaiyuan/dsh-
 
 ## 三步上手
 
-1. **切换 Lead 预置**：在新会话预置列表里选择「Lead · PTC」或「Lead · 创造」。切换后，system prompt 第 0 段即替换成 Lead 人设，并附上 `lead-mode` skill 指针。两个预置的 persona 逐字相同，只差工具集。
+1. **切换 Lead 预置**：在新会话预置列表里选择「Lead · PTC」或「Lead · 创造」。切换后，插件按宿主服务包名注册一段常驻 Lead 指令（`system prompt` 第 `order 610` 段），只对 `lead-*` 根会话注入。两个预置的 persona 与官方英文基线逐字相同，不是差异项。
 2. **输入 `/lead-mode` 检查依赖**：该命令不派活，只诊断当前会话的 Team 运行时与两个预置注册状态；若缺组件，按当前宿主代际给出会话开关提示或老宿主装包命令。
 3. **开始派活**：依赖齐备后，模型会自动拆解任务、并行派给成员、等通知验收并收尾；若 Team 工具未挂载，模型第一句话就会停手并提示开启。
 
@@ -32,7 +32,7 @@ dsh plugin --profile <你的 profile 名> add https://github.com/xiebaiyuan/dsh-
 
 不换预置也能用这套方法。只要插件已安装，在 `standard`、`ptc` 或自定义预置的会话里输入 `/skill lead-mode` 即可加载工作法（模型认为需要时也会自己调用）。
 
-区别在于系统不会在每轮开头附带 persona 短指针，因此首次使用建议先敲一次 `/lead-mode` 确认 Team 运行时状态。`team-digest` 同理，不绑定预置，任意会话收尾前均可按触发条件使用。
+区别在于系统不会注入那段常驻 Lead 指令（它只对 `lead-*` 根会话生效），因此首次使用建议先敲一次 `/lead-mode` 确认 Team 运行时状态。`team-digest` 同理，不绑定预置，任意会话收尾前均可按触发条件使用。
 
 ## 提供的五项能力
 
@@ -44,23 +44,25 @@ dsh plugin --profile <你的 profile 名> add https://github.com/xiebaiyuan/dsh-
 | Lead 工作法 skill | `/skill lead-mode`（模型可自动加载） | 不用管 |
 | 团队汇总 skill | `/skill team-digest`（收尾前按条件加载） | 不用管 |
 | 依赖自检命令 | `/lead-mode` | 怀疑缺依赖时运行 |
-| 两层开场提示 | 写入 persona 与启动 warning | 自动生效 |
+| 常驻 Lead 指令 | `system prompt` 第 `order 610` 段（仅 `lead-*` 根会话） | 自动生效 |
 
 ### 一、Lead 预置（两个）
 
-Lead 只换协作方法，不改变工具能力，因此两个预置逐字段镜像对应的官方预置：
+Lead 不改变工具能力，因此两个预置逐字段镜像对应的官方预置，只留两处必要改动：
 
 | 预置 | 插件行数 | 基线 | 差异 |
 |---|---|---|---|
-| `lead-ptc` | 24 | 官方 `ptc` 逐字段复制 | 只换 persona |
-| `lead-cordis` | 23 | 官方 `cordis`（创造）逐字段复制 | 换 persona；`skill-filesystem` 不带 `customSkillDirs` |
+| `lead-ptc` | 24 | 官方 `ptc` 逐字段复制 | `skill-filesystem` 去掉 `customSkillDirs`；`tool-subagent` 加 `agentPreset: ptc` |
+| `lead-cordis` | 23 | 官方 `cordis`（创造）逐字段复制 | `skill-filesystem` 去掉 `customSkillDirs`；`tool-subagent` 加 `agentPreset: cordis` |
+
+persona 与官方英文基线逐字相同，不是差异项。`tool-plugin-manager` 行与 `excludedSkills`（仅 `lead-cordis`）在官方预置里本来就有，同样不算差异。
 
 - **`lead-ptc`**：PTC 形态。只有 `run_code` 能直接调用，bash、文件读写、搜索、web、todo、skill、goal、plan、compaction、subagent、office 与 `team_task_*` 都在 TypeScript 程序里通过 `tools.xxx()` 调用；`workflow` 两行沿用官方 `ptc` 的禁用配置。
-- **`lead-cordis`**：native 创造形态。工具可直接调用，保留 `tool-cordis`、`planning` 分组与 `workflow` 行，适合修改 DSH 本体或编写插件；不包含 `ptc` 侧的 `tool-executor-ptc` 与 `tool-office`。
+- **`lead-cordis`**：native 创造形态。工具可直接调用，保留 `tool-cordis`、`planning` 分组与 `workflow` 行，适合修改 DSH 本体或编写插件；不包含 `ptc` 侧的 `tool-registry-ptc` 与 `tool-document`。
 
-`lead-cordis` 唯独省略了 `skill-filesystem` 里的 `customSkillDirs`：官方表达式用 patch 文件自身的 `baseUrl` 去解析 `@deepseek-ai/dsh-agent-preset`，外部插件目录解析不到宿主包会加载抛错，因此去掉该配置（代价是 `dsh-doc` skill 不在此预置的文件系统目录中）。
+两个预置都省略了 `skill-filesystem` 里的 `customSkillDirs`：官方表达式用 patch 文件自身的 `baseUrl` 去解析 `@deepseek-ai/dsh-agent-preset`，外部插件目录解析不到宿主包会加载抛错，因此去掉该配置（代价是 `dsh-doc` skill 不在两个预置的文件系统目录中）。
 
-#### 人设里的四条硬边界
+#### 常驻 Lead 指令里的四条硬边界
 
 | 边界 | 落地方式 |
 |---|---|
@@ -124,14 +126,16 @@ Lead 只换协作方法，不改变工具能力，因此两个预置逐字段镜
 
 依赖齐全返回 success，缺失任一项返回 error，不静默跳过。
 
-### 五、两层开场提示
+### 五、常驻 Lead 指令
 
-当会话缺 Team 工具时，插件通过两条通道让模型停手并给出提示：
+切换 Lead 预置后，插件通过 `ctx.systemPrompt.section` 注册一段 475 字常驻指令（`name: lead-mode:role`，`order: 610`，即宿主 `TEAM_POLICY` 段之后第 10 位）。它只对 `lead-*` 根会话注入；对 `subagent`/`subagent_fork` 后代改注入 `TEAMMATE_CLOSING_SECTION`（121 字）；对官方预置零输出。Team 未开时，这段指令要求模型停手并指向 `/lead-mode`。
+
+另有启动 warning 与 `/lead-mode` 命令面向用户：
 
 | 通道 | 读者 | 触发时机 |
 |---|---|---|
-| persona 第 0 段 | 模型 | 切到 `lead-ptc` 或 `lead-cordis` 时自动进入 system prompt |
-| 启动 warning 与 `/lead-mode` | 用户 | 检测到 `agentTeams` 缺失或手动执行自检命令时 |
+| 常驻 Lead 指令（`order 610`） | 模型 | 切到 `lead-ptc` 或 `lead-cordis` 时自动进入 system prompt，仅 `lead-*` 根会话 |
+| 启动 warning 与 `/lead-mode` | 用户 | 检测到 `skills`/`commands`/`agentTeams` 服务缺失或手动执行自检命令时 |
 
 在老一代宿主上，模型遇到缺 Team 工具会立即停下，不拿 `subagent` 顶替团队成员；新一代宿主的成员本来就是通过 `subagent` 建立的，但仍以 `team_task_*` 是否存在判断是否已开启团队协作开关。
 
@@ -142,14 +146,14 @@ Lead 只换协作方法，不改变工具能力，因此两个预置逐字段镜
 | 包名 | 版本要求 | 提供方 | 缺失影响 |
 |---|---|---|---|
 | `@deepseek-ai/dsh-experimental-agent-team-profile` | `0.2.2-rc.1` | 仅老一代宿主需用户安装 | 老宿主无法派活，`/lead-mode` 报 error 并启动 warning |
-| `@deepseek-ai/dsh` | `>=0.2.2-rc.3` | 宿主 | 无法安装插件 |
-| `@deepseek-ai/cordis` | `^4.0.5` | 宿主 | 无法安装插件 |
-| `@deepseek-ai/schemastery` | `^3.18.5` | 宿主 | 无法安装插件 |
-| `@deepseek-ai/dsh-agent-preset-registry` | `>=0.2.2-rc.3` | 宿主 | 预置不生效，`/lead-mode` 报「查不到」 |
-| `@deepseek-ai/dsh-skill` | `>=0.2.2-rc.3` | 宿主 | skill 无法注册，启动 warning |
-| `@deepseek-ai/dsh-commands` | `>=0.2.2-rc.3` | 宿主 | `/lead-mode` 无法注册，启动 warning |
+| `@deepseek-ai/dsh` | `^0.2.3-alpha.3` | 宿主 | 无法安装插件 |
+| `@deepseek-ai/cordis` | `^4.0.5 \|\| ^4.2.0-alpha.2` | 宿主 | 无法安装插件 |
+| `@deepseek-ai/schemastery` | `^3.18.5 \|\| ^3.20.0-alpha.2` | 宿主 | 无法安装插件 |
+| `@deepseek-ai/dsh-agent-preset-registry` | `^0.2.3-alpha.3` | 宿主 | 预置不生效，`/lead-mode` 报「查不到」 |
+| `@deepseek-ai/dsh-skill` | `^0.2.3-alpha.3` | 宿主 | skill 无法注册，启动 warning |
+| `@deepseek-ai/dsh-commands` | `^0.2.3-alpha.3` | 宿主 | `/lead-mode` 无法注册，启动 warning |
 
-`package.json` 中的 `dshTarget` 为 `0.2.2-rc.3`（对应新一代宿主基线）。第一行的 `@deepseek-ai/dsh-experimental-agent-team-profile` 在新一代宿主已移入 `RETIRED_BUNDLES`，切勿在新宿主安装。
+`package.json` 中的 `dshTarget` 为 `0.2.3-alpha.3`（对应新一代宿主基线），`engines.node` 为 `>=24.22.3`。第一行的 `@deepseek-ai/dsh-experimental-agent-team-profile` 在新一代宿主已移入 `RETIRED_BUNDLES`，切勿在新宿主安装。
 
 ## 为什么老一代安装命令要带 `@0.2.2-rc.1`
 
@@ -163,6 +167,6 @@ Lead 只换协作方法，不改变工具能力，因此两个预置逐字段镜
 
 不带版本号安装会解析 `latest`（`0.1.5-alpha.2`），与 0.2.2 宿主完全不匹配，装完也无法挂载 Team 工具（2026-10-26 实测 `npm view @deepseek-ai/dsh-experimental-agent-team-profile version` 仍返回 `0.1.5-alpha.2`）。
 
-因此本插件的所有老宿主指引（`/lead-mode` 输出、启动 warning、`SKILL.md`）都显式钉死 `@0.2.2-rc.1`，对应老一代最后发布线的 `next` 标签（而 `package.json` 的 `dshTarget: 0.2.2-rc.3` 则用于约束新一代宿主最低兼容版本）；persona prefix 故意不塞长命令，以节省每轮常驻上下文。
+因此本插件的所有老宿主指引（`/lead-mode` 输出、启动 warning、`SKILL.md`）都显式钉死 `@0.2.2-rc.1`，对应老一代最后发布线的 `next` 标签（而 `package.json` 的 `dshTarget: 0.2.3-alpha.3` 则用于约束新一代宿主最低兼容版本）；常驻 Lead 指令（475 字）故意不塞长命令，以节省每轮常驻上下文。
 
 两代具体参数与并行规则见 [agent-teams.md](agent-teams.md)。

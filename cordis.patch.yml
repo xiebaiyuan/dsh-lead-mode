@@ -1,57 +1,34 @@
-# dsh-lead-mode bundle patch
+# dsh-lead-mode bundle patch (0.3.0, targeting dsh ^0.2.3-alpha.3)
 #
 # Three inserts.
 #
-# 1. `dsh-lead-mode` — this plugin's own host half. It registers the bundled
-#    runtime skills, the `/lead-mode` slash command, and the startup check that
-#    warns when the Team runtime is missing. The loader id equals the package
-#    name, matching `dsh-plugin.naming.json` (`names.loaderIds`).
-# 2. `preset-lead-ptc` — the Lead preset for PTC sessions. Its
-#    `config.plugins` mirrors the official `ptc` preset row for row; the only
-#    difference is the persona prefix, which switches the session into Lead mode,
-#    states the Agent Teams prerequisite up front, and tells the model to pick
-#    delegation models from `list_subagent_models` instead of inventing ids.
-#    PTC means only `run_code` is callable directly; every other tool is an SDK
-#    binding called inside the program.
-# 3. `preset-lead-cordis` — the Lead preset for creator work (the official
-#    `cordis` preset's shape). Same persona; rows mirror `cordis` except for one
-#    documented delta: the official `skill-filesystem` row carries
-#    `customSkillDirs` computed from the patch file's `baseUrl`, and that
-#    expression cannot resolve the host package from this plugin's directory, so
-#    the row is mounted without it. Consequence: the `dsh-doc` skill is not in
-#    this preset's filesystem skill dirs.
+# 1. `dsh-lead-mode` — this plugin's own host half (`lib/index.js`). It registers
+#    the bundled runtime skills (`lead-mode`, `team-digest`) globally, registers
+#    the `/lead-mode` slash command, automatically enables official Agent Teams
+#    (`ctx.agentTeams.setEnabled(agent, true)`) when a root session starts or
+#    switches into `lead-ptc` or `lead-cordis`, and registers the scoped
+#    `lead-mode:role` system-prompt section (`order: 610`) so root agents in
+#    Lead presets receive Lead discipline while descendants (such as
+#    `subagent_fork`) receive only the teammate closing contract. Official presets
+#    (`standard`, `ptc`, `cordis`) are never touched.
+# 2. `preset-lead-ptc` — the Lead preset for PTC sessions. Its `config.plugins`
+#    mirrors the official 0.2.3-alpha.3 `ptc` preset row for row (keeping the
+#    official English `persona` baseline so forked/spawned descendants never
+#    inherit Lead's "do not write code" rule from a static persona), except for
+#    two documented differences:
+#    - `skill-filesystem` omits `customSkillDirs` (which relies on `baseUrl` to
+#      resolve `@deepseek-ai/dsh-agent-preset/package.json` and throws from an
+#      external plugin package).
+#    - `delegation` → `tool-subagent.config` adds `agentPreset: ptc`, so spawned
+#      members run cleanly on the official `ptc` preset.
+# 3. `preset-lead-cordis` — the Lead preset for creator work (mirroring the
+#    official 0.2.3-alpha.3 `cordis` preset). Keeps the official English
+#    `persona` baseline, omits `customSkillDirs` on `skill-filesystem` for the
+#    same `baseUrl` reason, and sets `agentPreset: cordis` on `tool-subagent`.
 #
-# Both presets keep the same tool rows as their official counterparts because the
-# Lead layer is method, not capability: it adds no tools, only the persona. Any
-# row added here would be a capability change the official preset does not have.
-#
-# This plugin does NOT mount the Team runtime. There are two generations of it,
-# and they are turned on in completely different ways:
-#
-# - Old generation (host up to 0.2.2-rc.1, the currently published line):
-#   `@deepseek-ai/dsh-experimental-tool-agent-team` listens on the global
-#   `agent/created` event and installs Team tools on every agent, so it belongs to
-#   the host plane, not to a preset row. Users turn it on with the official
-#   profile package:
-#
-#     dsh plugin --profile <name> add @deepseek-ai/dsh-experimental-agent-team-profile@0.2.2-rc.1
-#
-#   The version pin matters: bare `npm i` resolves `latest`, which is 0.1.5-alpha.2
-#   and does not mount on a 0.2.2 host. `next` points at 0.2.2-rc.1. The pin must
-#   equal the host version (`dsh --version`): the team packages pin exact `dsh-*`
-#   peers, so a profile built for an older rc installs peers this host does not
-#   satisfy.
-#
-# - New generation (0.2.2-rc.3 and later): Team tools ship with the base and web
-#   bundles, and a teammate is just a `subagent`. Nothing is installed. Users flip
-#   the per-session switch 「开启智能体团队协作」 in the model & reasoning menu. The
-#   profile package above is now in `RETIRED_BUNDLES`, and app-boot deletes it
-#   from a profile, so the install command must never be shown to a user on a new
-#   host.
-#
-# The persona prefix below does not decide the generation: it points at the
-# `lead-mode` skill and checks `team_task_*` to see whether Team is on. The
-# generation comes from the skill's §2.2, which reads the session's tool list.
+# This plugin does NOT mount the Team runtime. On DSH ^0.2.3-alpha.3, Team
+# tools ship with the base bundle and teammates are `subagent`s; selecting
+# `lead-ptc` or `lead-cordis` automatically enables Team for that root session.
 
 - insert:
     - id: dsh-lead-mode
@@ -61,24 +38,13 @@
       config:
         id: lead-ptc
         name: Lead · PTC
-        description: 只决策、拆活、派活、验收。PTC 会话：只有 run_code 能直调。需要先开 dsh 官方 Agent Teams。
+        description: 只决策、拆活、派活、验收。PTC 会话（仅 run_code 可直调）；选本预置自动开启官方 Team，成员自动使用官方 ptc 预置。
         order: 5
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: |
-                你是 Lead：只做决策、拆活、派活，不自己写代码、不改文件；调查与验收都派成员，结论由你判断并讲给用户。先保主目标，枝节记遗留；判据要具体，退回返工不自己补位。
-
-                派活前加载 `lead-mode` skill：Agent Teams 两代差异、从零或继承、挑模型、任务板、写作用域、并行、验收、自规划与闭环、长程止损、难度升级，都在里面。
-
-                派活先 `list_subagent_models` 挑 provider/model 成对，别编造 id；只有一条跟随父模型。
-
-                派完活结束回合等通知，不 `wait_agent`、不轮询，叫成员用 `send_message`；值得并行的活一次派完，别一件一件等。
-
-                开局先确认 Team 开没开：PTC 查 SDK 块有没有 `team_task_*`，其他看工具清单。没有就停手，别自己干完或拿 subagent 顶替 teammate，让用户敲 `/lead-mode`。
-
-                派活要求成员第一步建 `.scratch/<effort>/worklog-<mate>.md`，收尾前补完最后一轮。
+              prefix: You are a coding agent powered by the {{model}} model.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -93,9 +59,6 @@
             disabled: !!js process.platform !== 'win32'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
-            config:
-              # 0.2.2 起 apply_patch 默认开启。官方预置显式关掉，这里跟着关。
-              applyPatch: false
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:
@@ -106,6 +69,9 @@
             name: '@deepseek-ai/dsh-tool-schedule'
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
+            # 官方 ptc 预置这一行带有 customSkillDirs，用 patch 文件的 baseUrl
+            # 解析 @deepseek-ai/dsh-agent-preset/package.json；从本外部插件包位置
+            # 解析不到宿主包，照抄会在加载时抛错，所以不带。
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: command-goal
@@ -167,6 +133,7 @@
                   toolName: subagent
                   modelSelection: true
                   modelDiscovery: true
+                  agentPreset: ptc
               - id: tool-subagent-fork
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
@@ -191,15 +158,15 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
-          - id: tool-executor-ptc
-            name: '@deepseek-ai/dsh-tool-executor-ptc'
+          - id: tool-registry-ptc
+            name: '@deepseek-ai/dsh-tool-registry-ptc'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
-          - id: tool-office
-            name: '@deepseek-ai/dsh-tool-office'
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
-            disabled: true
+            disabled: !!js "!ctx.get('profileContext')"
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: true
@@ -211,25 +178,16 @@
       config:
         id: lead-cordis
         name: Lead · 创造
-        description: 只决策、拆活、派活、验收。native 会话：能直调工具、能改 DSH 自己。需要先开 dsh 官方 Agent Teams。
+        description: 只决策、拆活、派活、验收。native 创造会话；选本预置自动开启官方 Team，成员自动使用官方 cordis 预置。
         order: 6
         plugins:
           # The dsh-doc skill owns plugin implementation and authorization guidance.
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: |
-                你是 Lead：只做决策、拆活、派活，不自己写代码、不改文件；调查与验收都派成员，结论由你判断并讲给用户。先保主目标，枝节记遗留；判据要具体，退回返工不自己补位。
-
-                派活前加载 `lead-mode` skill：Agent Teams 两代差异、从零或继承、挑模型、任务板、写作用域、并行、验收、自规划与闭环、长程止损、难度升级，都在里面。
-
-                派活先 `list_subagent_models` 挑 provider/model 成对，别编造 id；只有一条跟随父模型。
-
-                派完活结束回合等通知，不 `wait_agent`、不轮询，叫成员用 `send_message`；值得并行的活一次派完，别一件一件等。
-
-                开局先确认 Team 开没开：PTC 查 SDK 块有没有 `team_task_*`，其他看工具清单。没有就停手，别自己干完或拿 subagent 顶替 teammate，让用户敲 `/lead-mode`。
-
-                派活要求成员第一步建 `.scratch/<effort>/worklog-<mate>.md`，收尾前补完最后一轮。
+              prefix: >-
+                You are a coding agent powered by the {{model}} model.
+                You help the user customize DeepSeek Harness itself.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -244,9 +202,6 @@
             disabled: !!js process.platform !== 'win32'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
-            config:
-              # Set true to add the apply_patch tool beside edit.
-              applyPatch: false
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:
@@ -314,6 +269,7 @@
                   toolName: subagent
                   modelSelection: true
                   modelDiscovery: true
+                  agentPreset: cordis
               - id: tool-subagent-fork
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
@@ -346,6 +302,8 @@
             # 从本插件包的位置解析不到宿主包，照抄会在加载时抛错，所以不带。
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
+            config:
+              excludedSkills: [official-plugins, personalized-pages]
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
           - id: tool-plugin-manager
@@ -354,4 +312,3 @@
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: !!js "!ctx.get('profileContext')"
-

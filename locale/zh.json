@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Lead 工作法（dsh-lead-mode）",
+    "description": "给 DeepSeek Harness 增加 Lead · PTC 与 Lead · 创造两个额外预置：选预置自动开启官方 Team，按根/子隔离人设，并保留独立 lead-mode 与 team-digest skill。"
+  }
+}
