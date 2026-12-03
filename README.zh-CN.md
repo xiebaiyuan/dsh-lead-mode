@@ -21,7 +21,7 @@
 
 ## 这是什么
 
-DSH（DeepSeek Harness）的 Lead 工作法插件。当前版本 `0.3.0`，要求宿主 `^0.2.3-alpha.3` 与 Node.js `>= 24.22.3`（`0.2.2` 旧版宿主请安装 `dsh-lead-mode@0.2.22`），MIT 许可。
+DSH（DeepSeek Harness）的 Lead 工作法插件。当前版本 `0.3.1`，要求宿主 `^0.2.3-alpha.3` 与 Node.js `>= 24.22.3`（`0.2.2` 旧版宿主请安装 `dsh-lead-mode@0.2.22`），MIT 许可。
 
 官方 Agent Teams 运行时只提供派活原语：老一代有 `spawn_teammate`、`send_message`、`team_task_*`；新一代用 `subagent` 建成员，保留 `send_message` 与 `team_task_*`，并由运行时自动投递收工通知，不需要 `wait_agent` 轮询。至于什么时候拆活、文件怎么隔离、怎么等齐、怎么独立验收、卡住何时止损，运行时不管。
 

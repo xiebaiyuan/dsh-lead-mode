@@ -1263,25 +1263,45 @@ test('lead-mode 正文锁定防返工五道防线（契约对齐、带绿交卷�
     assert.ok(promptSec.includes(token), `§5.1 prompt 怎么写必须包含 ${token}`)
   }
 
+  const roleSec = sliceSection(body, '## 1 你的角色', 'skills/lead-mode/SKILL.md')
+  assert.ok(roleSec.includes('L0/L1/L2'), '§1 必须写明验收按 L0/L1/L2 风险分级执行')
+
   const budget = sliceSection(body, '### 验收预算：验证成本花在主目标上', 'skills/lead-mode/SKILL.md')
-  for (const token of ['带绿交卷', '一次扫全', '缺陷包', '原文转发', '增量复验', '不计入全量验收 2 次预算']) {
+  for (const token of [
+    '带绿交卷',
+    '一次扫全',
+    '缺陷包',
+    '原文转发',
+    '增量复验',
+    'L0',
+    'L1',
+    'L2',
+    '全量 + 增量合计',
+    '默认按通过推定',
+    '带证直通',
+  ]) {
     assert.ok(budget.includes(token), `§12 验收预算必须包含 ${token}`)
   }
+  assert.ok(!budget.includes('不计入全量验收 2 次预算'), '§12 验收预算不得保留增量复验免计预算的旧口子')
 
   const strict = sliceSection(body, '### 标准定高，返工不自己补位', 'skills/lead-mode/SKILL.md')
-  for (const token of ['防回退锁', '死路列表', '修 B 坏 A', '5 行根因诊断']) {
+  for (const token of ['防回退锁', '死路列表', '修 B 坏 A', '5 行根因诊断', '返工总计最多']) {
     assert.ok(strict.includes(token), `§12 标准定高一节必须包含 ${token}`)
   }
+
+  const finalReply = sliceSection(body, '### 给最终答复前', 'skills/lead-mode/SKILL.md')
+  assert.ok(finalReply.includes('L0/L1/L2'), '§12 给最终答复前必须按 L0/L1/L2 风险分级执行')
 })
 
-test('references/long-horizon.md 与 GLOSSARY.md 锁定增量复验、震荡无增长与自验边界', async () => {
+test('references/long-horizon.md 与 GLOSSARY.md 锁定风险分级验收、总预算封顶、震荡无增长与自验边界', async () => {
   const lhLabel = 'skills/lead-mode/references/long-horizon.md'
   const lhDoc = await readFile(resolve(repoRoot, lhLabel), 'utf8')
 
   const sec3 = sliceSection(lhDoc, '## 3 分层验收与验收预算', lhLabel)
-  for (const token of ['增量复验不占全量预算', '一次扫全']) {
+  for (const token of ['L0/L1/L2', '全量 + 增量复验合计', '阻塞白名单', '带证直通', '返工总计最多', '一次扫全']) {
     assert.ok(sec3.includes(token), `${lhLabel} §3 必须包含 ${token}`)
   }
+  assert.ok(!sec3.includes('增量复验不占全量预算'), `${lhLabel} §3 不得保留增量复验不占预算的旧口子`)
 
   const sec4 = sliceSection(lhDoc, '## 4 连续 2 轮无增长：先升模型，再止损问用户', lhLabel)
   for (const token of ['修 B 坏 A', '5 行根因诊断']) {
@@ -1639,7 +1659,7 @@ test('systemPrompt.section(lead-mode:role) 仅在 lead-* 预设下生效，并�
 
 test('package.json、locale 与 icon 元数据满足 DSH 0.2.3-alpha.3 契约', async () => {
   const pkg = JSON.parse(await readFile(resolve(repoRoot, 'package.json'), 'utf8'))
-  assert.equal(pkg.version, '0.3.0')
+  assert.match(pkg.version, /^0\.3\.\d+$/)
   assert.equal(pkg.engines?.dsh, '^0.2.3-alpha.3')
   assert.equal(pkg.engines?.node, '>=24.22.3')
   assert.equal(pkg.exports?.['./locale/*.json'], './locale/*.json')
