@@ -1283,6 +1283,8 @@ test('lead-mode 正文锁定防返工五道防线（契约对齐、带绿交卷�
     assert.ok(budget.includes(token), `§12 验收预算必须包含 ${token}`)
   }
   assert.ok(!budget.includes('不计入全量验收 2 次预算'), '§12 验收预算不得保留增量复验免计预算的旧口子')
+  assert.ok(budget.includes('纯文档/文案/笔记/注释类'), '§12 L0 必须明示纯文档类任务直通，免派独立验收')
+  assert.ok(!budget.includes('文档逻辑'), '§12 L2 不得再把文档类任务归入缺测试的独立验收')
 
   const strict = sliceSection(body, '### 标准定高，返工不自己补位', 'skills/lead-mode/SKILL.md')
   for (const token of ['防回退锁', '死路列表', '修 B 坏 A', '5 行根因诊断', '返工总计最多']) {
