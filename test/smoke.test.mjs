@@ -1530,6 +1530,42 @@ test('long-horizon.md、SKILL.md 与 GLOSSARY.md 锁定并行先返豁免、crea
   }
 })
 
+test('lead-mode、long-horizon.md 与 GLOSSARY.md 锁定决策前先陈述与锚点三档更新边界', async () => {
+  const { body } = await readSkillBody()
+
+  const kickoff = sliceSection(body, '## 4 开工前先定三件事', 'skills/lead-mode/SKILL.md')
+  for (const token of ['决策前先陈述', '1–3 句', '实质性滚动重规划', '原地刷新', '不改 `anchor.md`']) {
+    assert.ok(kickoff.includes(token), `§4 必须包含 ${token}`)
+  }
+
+  const wakeSec = sliceSection(body, '### 9.3 醒来动作', 'skills/lead-mode/SKILL.md')
+  for (const token of ['决策前先陈述', '1–3 句', '原地刷新 `anchor.md`', '不改 `anchor.md`']) {
+    assert.ok(wakeSec.includes(token), `§9.3 必须包含 ${token}`)
+  }
+
+  const lhLabel = 'skills/lead-mode/references/long-horizon.md'
+  const lhDoc = await readFile(resolve(repoRoot, lhLabel), 'utf8')
+
+  const sec2 = sliceSection(lhDoc, '## 2 主目标判据进度账（N/M）与工具边界', lhLabel)
+  for (const token of ['锚点三档更新边界', 'Lead 实质性滚动重规划', '原地刷新', '常规推进', '不修改 `anchor.md`']) {
+    assert.ok(sec2.includes(token), `${lhLabel} §2 必须包含 ${token}`)
+  }
+
+  const sec6 = sliceSection(lhDoc, '## 6 自驱闭环：5 步波次接力与双引擎协同', lhLabel)
+  for (const token of ['决策前先陈述', '1–3 句', '原地刷新 `anchor.md`', '不改 `anchor.md`']) {
+    assert.ok(sec6.includes(token), `${lhLabel} §6 必须包含 ${token}`)
+  }
+
+  const glossary = await readFile(resolve(repoRoot, 'GLOSSARY.md'), 'utf8')
+  const start = glossary.indexOf('**目标宪章（anchor）**:')
+  const rest = glossary.slice(start)
+  const end = rest.indexOf('\n\n')
+  const anchorTerm = end === -1 ? rest : rest.slice(0, end)
+  for (const token of ['实质性滚动重规划', '原地刷新', '只刷脉冲头']) {
+    assert.ok(anchorTerm.includes(token), `GLOSSARY.md 目标宪章词条必须包含 ${token}`)
+  }
+})
+
 // ---------------------------------------------------------------------------
 // 0.3.0 DSH 0.2.3-alpha.3 融合测试锁：
 // 自动开 Team、lead-mode:role 按预设与根/子分流、元数据与 alpha skill 口径。
