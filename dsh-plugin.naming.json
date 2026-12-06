@@ -15,9 +15,18 @@
       "dsh-lead-mode"
     ],
     "services": [],
-    "tools": [],
+    "tools": [
+      "lead_activity",
+      "lead_job_kill",
+      "lead_compact",
+      "lead_switch_model",
+      "lead_decision_post",
+      "lead_decision_list",
+      "lead_decision_clear"
+    ],
     "commands": [
-      "lead-mode"
+      "lead-mode",
+      "decide"
     ],
     "skills": [
       "lead-mode",

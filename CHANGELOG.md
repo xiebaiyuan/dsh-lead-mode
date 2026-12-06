@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.4
+
+这版把 Lead 的控制面从「只靠提示词约束」推进到「宿主工具 + 工具级守卫」，并让同一份插件同时兼容 DSH `0.2.2-rc.5` 与 `0.2.3-alpha.3+` 两条宿主线。
+
+- **7 个 `lead_*` 控制面工具（按宿主能力挂载）**。`lead_activity` 查看子树成员的尾部工具调用、后台作业、LLM 重试与回合结束，支持只看错误；`lead_job_kill` 先校验作业归属再精准终止成员的后台作业；`lead_compact` 在成员空闲边界压缩其上下文，运行中或离线成员排入空闲队列；`lead_switch_model` 在回合边界切换成员的 provider/model/推理档，回合中途的请求暂存到下一回合，避免跨模型重放 `reasoning_content` 报错；`lead_decision_post` / `lead_decision_list` / `lead_decision_clear` 维护非阻塞待决策收件箱。工具只对当前 Lead 根的子树生效，越树访问被拒绝；旧宿主或缺失服务时自然回退原流程。
+- **非阻塞待决策收件箱与 `/decide`**。Lead 可把不阻塞其余主线的承重取舍登记进收件箱（`D1`、`D2`…），用户随时用 `/decide` 查看，并用 `/decide D1 1` 或自定义回答拍板；回执经 `inject` / `followup` 投递回 Lead 会话。收件箱按根会话原子落盘（临时文件 + rename，单会话上限 200 条），系统提示只在存在待决项时注入一行计数，未挂载时不影响原有流程。
+- **Lead 根的工具级防误写守卫**。`write` / `edit` / `str_replace_editor` 对 `lead-*` 根会话只放行 `<cwd>/.scratch/` 内的控制面台账；PTC `run_code` 会静态检查 Node 写文件 API，目标越出 `.scratch/` 或路径无法静态确认时拒绝执行。子代理与官方预置不受影响，`bash` 不做全局拦截，保留 Lead 的只读核证能力。
+- **成员协作与验收纪律补强**。收尾消息统一带 4 态标签（`DONE` / `DONE_WITH_CONCERNS` / `BLOCKED` / `NEEDS_CONTEXT`），成员不得私自拍板承重产品或架构决策，汇报视为待核验主张；成员复用策略明确为 `fresh` / `amend-same` / `pool`，`subagent_fork` 派单开头必须写身份切换声明；评审意见按 `Accept / Reject` 逐条甄别；验收新增「证据新鲜度按边界变更判定」与「语义验收高于代理信号」两条口径；长程手册补入 Prompt Prefix Cache 保护纪律。
+- **双宿主版本兼容与模型编队**。`engines.dsh` 与 `peerDependencies` 放宽为 `~0.2.2-rc.5 || ^0.2.3-alpha.3`，Node 下限降到 `>=24.9.0`；`lead-ptc` 预置用 `!!js` 条件行在 `tool-registry-ptc` / `tool-executor-ptc` 与 `tool-document` / `tool-office` 两对改名包之间自动选择已安装的一方；`check-patch` 增加这两对条件行的校验；模型参考配置新增 MiniMax M4（方案制定与前端审美走 Tier 1，主力执行与前端实现走 Tier 2）。
+- **测试与清单**。新增运行时 P1 测试覆盖工具挂载、写守卫、收件箱、成员生命周期与可观测性；预设与 smoke 测试同步扩充；`dsh-plugin.naming.json` 登记 7 个 `lead_*` 工具与 `decide` 命令；`package.json` 升至 `0.3.4`。
+
 ## 0.3.3
 
 给 Lead 补齐两项决策纪律：每次决策与派单前先陈述要做的事，并明确目标宪章 `anchor.md` 的三档更新边界，避免锚点失真或膨胀成每轮流水账。

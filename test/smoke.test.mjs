@@ -15,6 +15,7 @@
 //      RegistryService.inject）。
 //   2. `ctx.get(name)` 无依赖地读服务，服务不在返回 undefined。
 
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -40,7 +41,7 @@ function makeCtx({ services = {} } = {}) {
   const disposers = []
   const pending = []
   const listeners = new Map()
-  const registered = { skills: [], commands: [], sections: [] }
+  const registered = { skills: [], commands: [], sections: [], contexts: [], guards: [] }
   const state = { services: { ...services } }
 
   const logger = {
@@ -80,6 +81,7 @@ function makeCtx({ services = {} } = {}) {
     }
     if (state.services.systemPrompt !== undefined) {
       const customSection = state.services.systemPrompt.section
+      const customContext = state.services.systemPrompt.context
       ctx.systemPrompt = {
         getSectionOrder: (name) => ({ TEAM_POLICY: 600 }[name] ?? 0),
         ...state.services.systemPrompt,
@@ -87,9 +89,25 @@ function makeCtx({ services = {} } = {}) {
           registered.sections.push(definition)
           return customSection ? customSection(definition) : () => {}
         },
+        context: (definition) => {
+          registered.contexts.push(definition)
+          return customContext ? customContext(definition) : () => {}
+        },
       }
     } else {
       delete ctx.systemPrompt
+    }
+    if (state.services.tools !== undefined) {
+      const customGuard = state.services.tools.guard
+      ctx.tools = {
+        ...state.services.tools,
+        guard: (fn) => {
+          registered.guards.push(fn)
+          return customGuard ? customGuard(fn) : () => {}
+        },
+      }
+    } else {
+      delete ctx.tools
     }
   }
 
@@ -283,9 +301,15 @@ test('服务齐全时注册 skill 与 command，且不再 warn agentTeams', asyn
   assert.equal(skill.invocation?.modelInvocable, true)
   assert.equal(skill.invocation?.userInvocable, true)
 
-  assert.equal(registered.commands.length, 1, '该注册 1 个 command')
-  assert.equal(registered.commands[0].name, 'lead-mode')
-  assert.equal(registered.commands[0].description, '检查 Lead 模式依赖是否就绪')
+  assert.deepEqual(
+    registered.commands.map((command) => command.name),
+    ['lead-mode', 'decide'],
+    '该注册 lead-mode 与 decide 两个 command',
+  )
+  const leadCmd = registered.commands.find((command) => command.name === 'lead-mode')
+  const decideCmd = registered.commands.find((command) => command.name === 'decide')
+  assert.equal(leadCmd?.description, '检查 Lead 模式依赖是否就绪')
+  assert.equal(typeof decideCmd?.handler, 'function', 'decide 命令必须提供 handler')
 
   const teamWarnings = warnings.filter(
     (message) => message.includes('agentTeams') || message.includes('Team 运行时'),
@@ -771,7 +795,7 @@ test('agentPresets 服务不在时 handler 不抛异常', async () => {
   assert.ok(result.text.includes('查不到'), 'agentPresets 不在时报告查不到')
 })
 
-test('注册的 command 名是 lead-mode，skills 里也带 lead-mode', async () => {
+test('注册的 command 包含 lead-mode 与 decide，skills 里也带 lead-mode', async () => {
   const plugin = await loadPlugin()
   const { ctx, registered } = makeCtx({
     services: { skills: {}, commands: {}, agentTeams: {} },
@@ -782,7 +806,10 @@ test('注册的 command 名是 lead-mode，skills 里也带 lead-mode', async ()
     registered.skills.some((skill) => skill.name === 'lead-mode'),
     'lead-mode 这个 skill 必须在注册列表里',
   )
-  assert.equal(registered.commands[0]?.name, 'lead-mode')
+  assert.deepEqual(
+    registered.commands.map((command) => command.name),
+    ['lead-mode', 'decide'],
+  )
 })
 
 // ---------------------------------------------------------------------------
@@ -1695,11 +1722,24 @@ test('systemPrompt.section(lead-mode:role) 仅在 lead-* 预设下生效，并�
   assert.equal(erroredLineageText, plugin.TEAMMATE_CLOSING_SECTION, '血缘查询抛错时保守降级为成员契约')
 })
 
-test('package.json、locale 与 icon 元数据满足 DSH 0.2.3-alpha.3 契约', async () => {
+test('package.json、locale 与 icon 元数据满足双版本（0.2.2-rc.5 || 0.2.3-alpha.3）契约', async () => {
   const pkg = JSON.parse(await readFile(resolve(repoRoot, 'package.json'), 'utf8'))
   assert.match(pkg.version, /^0\.3\.\d+$/)
-  assert.equal(pkg.engines?.dsh, '^0.2.3-alpha.3')
-  assert.equal(pkg.engines?.node, '>=24.22.3')
+  assert.equal(pkg.engines?.dsh, '~0.2.2-rc.5 || ^0.2.3-alpha.3')
+  assert.equal(pkg.engines?.node, '>=24.9.0')
+  assert.equal(pkg.dshTarget, '0.2.2-rc.5 || 0.2.3-alpha.3')
+  for (const peer of [
+    '@deepseek-ai/dsh',
+    '@deepseek-ai/dsh-agent-preset-registry',
+    '@deepseek-ai/dsh-skill',
+    '@deepseek-ai/dsh-commands',
+  ]) {
+    assert.equal(
+      pkg.peerDependencies?.[peer],
+      '~0.2.2-rc.5 || ^0.2.3-alpha.3',
+      `peerDependencies.${peer} 必须声明双版本范围`,
+    )
+  }
   assert.equal(pkg.exports?.['./locale/*.json'], './locale/*.json')
   assert.equal(pkg.exports?.['./icon'], './assets/icon.svg')
 
@@ -1727,4 +1767,284 @@ test('skills 文案与参考已对齐 0.2.3-alpha.3 实测语义', async () => {
 
   const digest = await readFile(resolve(repoRoot, 'skills/team-digest/SKILL.md'), 'utf8')
   assert.ok(digest.includes('{ running, limit, agents }'), 'team-digest 须同步 list_agents 容量结构')
+})
+
+// ---------------------------------------------------------------------------
+// Wave 3b 合流集成测试：
+// 1. P1 运行时合流（7 个 scoped lead_* 工具、/decide、tools.guard、decisions context）。
+// 2. Wave 1 全部新规则落盘与防漂移锁。
+// 3. npm pack --dry-run 打包产物清单守门。
+// ---------------------------------------------------------------------------
+
+const EXPECTED_LEAD_TOOLS = [
+  'lead_activity',
+  'lead_job_kill',
+  'lead_compact',
+  'lead_switch_model',
+  'lead_decision_post',
+  'lead_decision_list',
+  'lead_decision_clear',
+]
+
+test('合流集成：Lead 根会话挂载 7 个 scoped 工具、/decide、tools.guard 与 decisions context，官方预置与子代理隔离', async () => {
+  const plugin = await loadPlugin()
+  const tempCwd = mkdtempSync(join(tmpdir(), 'dsh-lead-mode-w3b-'))
+  try {
+    const liveAgents = new Map()
+    const presetByCtx = new WeakMap()
+
+    function makeAgent(id, preset, { origin = 'interactive', parent } = {}) {
+      const registerCalls = []
+      const scopedTools = {
+        register(...args) {
+          registerCalls.push(args)
+        },
+      }
+      const agentCtx = {
+        tools: scopedTools,
+        get: (key) => (key === 'tools' ? scopedTools : undefined),
+      }
+      if (preset !== undefined) presetByCtx.set(agentCtx, preset)
+      const injected = []
+      const followups = []
+      const agent = {
+        id,
+        status: 'idle',
+        ctx: agentCtx,
+        session: { id, header: { origin, cwd: tempCwd } },
+        _parent: parent,
+        _registerCalls: registerCalls,
+        _injected: injected,
+        _followups: followups,
+        inject: (msg) => injected.push(msg),
+        followup: (msg) => followups.push(msg),
+      }
+      liveAgents.set(id, agent)
+      return agent
+    }
+
+    // 预存一名已存在的 lead-ptc 根会话，验证初始化扫描也会挂载 7 个工具
+    const existingLeadRoot = makeAgent('s-existing-lead', 'lead-ptc')
+    const officialRoot = makeAgent('s-official-ptc', 'ptc')
+    const subagentUnderLead = makeAgent('s-sub-1', 'lead-ptc', { origin: 'subagent', parent: 's-existing-lead' })
+
+    const fake = makeCtx({
+      services: {
+        skills: {},
+        commands: {},
+        tools: {},
+        systemPrompt: {},
+        agents: {
+          get: (id) => liveAgents.get(id),
+          list: () => Array.from(liveAgents.values()),
+        },
+        subagents: {
+          namesOf: (agent) => ({ self: agent.id, parent: agent._parent }),
+        },
+        agentPresets: {
+          list: async () => [{ id: 'lead-ptc' }, { id: 'lead-cordis' }],
+          composedPreset: (agentCtx) => presetByCtx.get(agentCtx),
+        },
+        agentTeams: { isEnabled: () => true, setEnabled: async () => {} },
+      },
+    })
+
+    plugin.apply(fake.ctx)
+
+    // 1. 初始化扫描为既有 Lead 根会话挂齐 7 个工具，且绝不传第 2 个 { when } 参数
+    assert.deepEqual(
+      existingLeadRoot._registerCalls.map(([tool]) => tool.name),
+      EXPECTED_LEAD_TOOLS,
+      '既有 lead-ptc 根会话应挂齐 7 个 lead_* 工具',
+    )
+    assert.ok(
+      existingLeadRoot._registerCalls.every((args) => args.length === 1),
+      'scopedTools.register 严禁传入 0.2.3 已移除的 { when } 第二参数',
+    )
+    assert.equal(officialRoot._registerCalls.length, 0, '官方 ptc 预置不注册 Lead 工具')
+    assert.equal(subagentUnderLead._registerCalls.length, 0, '子代理不注册 Lead 工具')
+
+    // 重复触发 agent/created 不重复挂载（WeakSet 去重）
+    await fake.emit('agent/created', { agent: existingLeadRoot, source: 'resume' })
+    assert.equal(existingLeadRoot._registerCalls.length, 7, '同一根会话重复事件不得重复挂载工具')
+
+    // 2. 新建 lead-cordis（非 startup 来源也生效）与 agent-preset/selected 切入均挂齐 7 个工具
+    const resumedCordis = makeAgent('s-resumed-cordis', 'lead-cordis')
+    await fake.emit('agent/created', { agent: resumedCordis, source: 'resume' })
+    assert.deepEqual(
+      resumedCordis._registerCalls.map(([tool]) => tool.name),
+      EXPECTED_LEAD_TOOLS,
+      'resume 来源的 lead-cordis 根会话同样应挂齐 7 个工具',
+    )
+
+    const switchedRoot = makeAgent('s-switched', 'standard')
+    await fake.emit('agent-preset/selected', 's-switched', 'ptc')
+    assert.equal(switchedRoot._registerCalls.length, 0, '切到官方 ptc 不挂 Lead 工具')
+    await fake.emit('agent-preset/selected', 's-switched', 'lead-cordis')
+    assert.deepEqual(
+      switchedRoot._registerCalls.map(([tool]) => tool.name),
+      EXPECTED_LEAD_TOOLS,
+      '切入 lead-cordis 时应挂齐 7 个工具',
+    )
+
+    // 子代理触发 agent/created 不挂载工具
+    const newSub = makeAgent('s-sub-2', 'lead-cordis', { origin: 'subagent', parent: 's-resumed-cordis' })
+    await fake.emit('agent/created', { agent: newSub, source: 'startup' })
+    assert.equal(newSub._registerCalls.length, 0, '新建子代理绝不注册 Lead 工具')
+
+    // 3. tools.guard：拦截 Lead 根写业务文件，放行 .scratch/、官方预置与子代理
+    assert.equal(fake.registered.guards.length, 1, '应注册 1 个 tools.guard 写守卫')
+    const writeGuard = fake.registered.guards[0]
+    assert.equal(
+      typeof writeGuard({ name: 'write', agent: existingLeadRoot, arguments: { file_path: 'lib/index.js' } }),
+      'string',
+      'Lead 根写业务文件必须被 guard 拦截',
+    )
+    assert.equal(
+      writeGuard({ name: 'write', agent: existingLeadRoot, arguments: { file_path: '.scratch/e1/anchor.md' } }),
+      undefined,
+      'Lead 根写 .scratch/ 台账必须放行',
+    )
+    assert.equal(
+      writeGuard({ name: 'write', agent: officialRoot, arguments: { file_path: 'lib/index.js' } }),
+      undefined,
+      '官方预置不被 guard 拦截',
+    )
+    assert.equal(
+      writeGuard({ name: 'write', agent: subagentUnderLead, arguments: { file_path: 'lib/index.js' } }),
+      undefined,
+      '子代理不被 guard 拦截',
+    )
+
+    // 4. /decide 命令与 lead-mode:decisions prompt context 闭环联动
+    const decideCmd = fake.registered.commands.find((c) => c.name === 'decide')
+    assert.ok(decideCmd !== undefined, '应注册 /decide 命令')
+    const decisionCtx = fake.registered.contexts.find((c) => c.name === 'lead-mode:decisions')
+    assert.ok(decisionCtx !== undefined, '应注册 lead-mode:decisions systemPrompt.context')
+    assert.equal(decisionCtx.text({ agent: existingLeadRoot }), '', '0 条待决策时返回空串以保 Prefix Cache')
+    assert.equal(decisionCtx.text({ agent: officialRoot }), '', '官方预置不注入待决策提示')
+    assert.equal(decisionCtx.text({ agent: subagentUnderLead }), '', '子代理不注入待决策提示')
+
+    const postTool = existingLeadRoot._registerCalls.map(([t]) => t).find((t) => t.name === 'lead_decision_post')
+    const posted = await postTool.execute(
+      {
+        title: '是否开启双版本兼容',
+        options: [
+          { key: '1', label: '是', recommended: true },
+          { key: '2', label: '否' },
+        ],
+      },
+      { agent: existingLeadRoot },
+    )
+    assert.match(posted, /D1/)
+    assert.match(decisionCtx.text({ agent: existingLeadRoot }), /Pending decisions: 1/)
+    assert.equal(decisionCtx.text({ agent: subagentUnderLead }), '', '有待决项时子代理仍不注入')
+
+    const decided = decideCmd.handler({ agent: existingLeadRoot, rawInput: 'D1 1' })
+    assert.equal(decided.kind, 'success')
+    assert.equal(existingLeadRoot._followups.length, 1, 'idle 根会话 /decide 应走 followup 投递回执')
+    assert.equal(decisionCtx.text({ agent: existingLeadRoot }), '', '全部拍板后恢复空串')
+  } finally {
+    rmSync(tempCwd, { recursive: true, force: true })
+  }
+})
+
+test('合流集成：Wave 1 全部新规则已落盘且未漂移', async () => {
+  const plugin = await loadPlugin()
+
+  // 1. MiniMax M4（model-roster.json 与 member-models.md 覆盖主力执行 / 前端审美 / 方案制定）
+  const roster = JSON.parse(
+    await readFile(resolve(repoRoot, 'skills/lead-mode/references/model-roster.json'), 'utf8'),
+  )
+  const tier1Minimax = roster.tiers?.tier1_planner_designer?.candidates?.find((c) => c.family === 'minimax')
+  const tier2Minimax = roster.tiers?.tier2_implementer?.candidates?.find((c) => c.family === 'minimax')
+  assert.ok(tier1Minimax !== undefined && tier1Minimax.matchAll?.includes('m4'), 'model-roster tier1 须含 MiniMax M4')
+  assert.ok(tier2Minimax !== undefined && tier2Minimax.matchAll?.includes('m4'), 'model-roster tier2 须含 MiniMax M4')
+  assert.ok(
+    roster.roleRouting?.aesthetic_designer?.preferFamilies?.includes('minimax'),
+    'model-roster aesthetic_designer 须包含 minimax',
+  )
+
+  const memberModels = await readFile(resolve(repoRoot, 'skills/lead-mode/references/member-models.md'), 'utf8')
+  for (const token of ['MiniMax M4', '主力执行', '前端审美', '方案制定']) {
+    assert.ok(memberModels.includes(token), `member-models.md 须包含 ${token}`)
+  }
+
+  // 2. Fork 显式决策与「你不是 Lead」声明（SKILL.md 与 TEAMMATE_CLOSING_SECTION）
+  const { body } = await readSkillBody()
+  for (const token of [
+    '显式决策「需不需要 `fork`」',
+    '你不是 Lead，你是被派出的执行成员，直接动手完成任务即可，不要再把活派给其他人',
+  ]) {
+    assert.ok(body.includes(token), `SKILL.md 须包含 ${token}`)
+  }
+  for (const token of [
+    '不是 Lead',
+    '直接动手完成任务即可，不用再把活派给其他人',
+    'DONE / DONE_WITH_CONCERNS / BLOCKED / NEEDS_CONTEXT',
+    'worklog-',
+    '结论 / 文件清单 / 验收输出 / 偏离规格的地方',
+  ]) {
+    assert.ok(plugin.TEAMMATE_CLOSING_SECTION.includes(token), `TEAMMATE_CLOSING_SECTION 须包含 ${token}`)
+  }
+
+  // 3. 评审甄别（Accept / Reject）
+  assert.ok(body.includes('Accept / Reject'), 'SKILL.md 须包含评审甄别 Accept / Reject')
+
+  // 4. 4 态回执（DONE / DONE_WITH_CONCERNS / BLOCKED / NEEDS_CONTEXT）
+  for (const status of ['DONE', 'DONE_WITH_CONCERNS', 'BLOCKED', 'NEEDS_CONTEXT']) {
+    assert.ok(body.includes(status), `SKILL.md 须包含 4 态回执 ${status}`)
+  }
+
+  // 5. 证据新鲜度与语义验收
+  for (const token of ['证据新鲜度', '语义验收', 'candidate']) {
+    assert.ok(body.includes(token), `SKILL.md 须包含 ${token}`)
+  }
+
+  // 6. 按角色复用（fresh / amend-same / pool）
+  for (const strategy of ['fresh', 'amend-same', 'pool']) {
+    assert.ok(body.includes(strategy), `SKILL.md 须包含按角色复用策略 ${strategy}`)
+  }
+
+  // 7. Prefix Cache 保护与 GLOSSARY.md 新词条
+  const longHorizon = await readFile(resolve(repoRoot, 'skills/lead-mode/references/long-horizon.md'), 'utf8')
+  assert.ok(longHorizon.includes('Prefix Cache'), 'long-horizon.md 须包含 Prefix Cache 保护规则')
+
+  const glossary = await readFile(resolve(repoRoot, 'GLOSSARY.md'), 'utf8')
+  for (const term of ['待决策收件箱（decision inbox）', '4 态回执', '评审甄别']) {
+    assert.ok(
+      new RegExp(`^\\*\\*${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\*\\*:`, 'm').test(glossary),
+      `GLOSSARY.md 必须定义新词条「${term}」`,
+    )
+  }
+  assert.ok(glossary.includes('Accept / Reject'), 'GLOSSARY.md 评审甄别词条须包含 Accept / Reject')
+})
+
+test('合流集成：npm pack --dry-run 包含全部 lib/*.js 且不含 test/scripts/docs/references', () => {
+  const raw = execFileSync('npm', ['pack', '--dry-run', '--json'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  })
+  const parsed = JSON.parse(raw)
+  assert.ok(Array.isArray(parsed) && parsed.length === 1, 'npm pack --dry-run --json 应返回单条包清单')
+  const paths = new Set(parsed[0].files.map((entry) => entry.path))
+
+  for (const libFile of [
+    'lib/index.js',
+    'lib/guard.js',
+    'lib/observability.js',
+    'lib/lifecycle.js',
+    'lib/decisions.js',
+  ]) {
+    assert.ok(paths.has(libFile), `发布包必须包含 ${libFile}`)
+  }
+
+  for (const forbiddenPrefix of ['test/', 'scripts/', 'docs/', 'references/']) {
+    const leaked = [...paths].filter((filePath) => filePath.startsWith(forbiddenPrefix))
+    assert.deepEqual(
+      leaked,
+      [],
+      `发布包不得包含 ${forbiddenPrefix}，发现泄漏：${leaked.join(', ')}`,
+    )
+  }
 })

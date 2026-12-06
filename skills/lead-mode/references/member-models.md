@@ -41,17 +41,19 @@
 
 不同渠道的模型命名各异，可先调 `list_subagent_models()` 拿到实返清单，再对照独立可维护配置 `references/model-roster.json` 做**模糊匹配**（大小写不敏感、忽略渠道前缀与分隔符；同族多版本取数字最大者）：
 
-- **规划/审美旗舰（Tier 1）**：`opus`（如 Opus 5.5）、Gemini `carbon`/`neon`、GPT 仅限 `sol` 或 `astra` 系列且取数字最大版本号。
-- **主力执行（Tier 2）**：DeepSeek 当前暂定 `4.1flash`（如 `deepseek-4.1-flash` / `deepseek/4.1flash`）、Gemini 速执行档（`flash` 或以 `h` 开头的型号词段如 `hxxx`，排除 `thinking`/`high`/`carbon`/`neon`/`pro`/`lite`）、`sonnet`。
+- **规划/审美旗舰（Tier 1）**：`opus`（如 Opus 5.5）、Gemini `carbon`/`neon`、GPT 仅限 `sol` 或 `astra` 系列且取数字最大版本号、MiniMax M4（`minimax` + `m4`，忽略分隔符，如 `minimax-m4` / `MiniMax-M4` / `minimax/m4`，推理档给 `high`）。
+- **主力执行（Tier 2）**：DeepSeek 当前暂定 `4.1flash`（如 `deepseek-4.1-flash` / `deepseek/4.1flash`）、Gemini 速执行档（`flash` 或以 `h` 开头的型号词段如 `hxxx`，排除 `thinking`/`high`/`carbon`/`neon`/`pro`/`lite`）、`sonnet`、MiniMax M4（`minimax` + `m4`，可同时承担主力执行与前端开发）。
 - **只读轻量（Tier 3）**：`flash-lite`、`lite`、`haiku`、`mini`、`nano`、`fast`。
+
+其中 MiniMax M4 跨两档路由：既可承担常规代码与前端实现的**主力执行（Tier 2）**，也可承担**前端审美开发**与**方案制定（Tier 1，推理档给 `high`）**；由它实现的代码做异构独立验收时，仍按「不同家族」原则换选其他家族模型。
 
 后续模型换代或主力版本调整时，直接更新 `references/model-roster.json` 即可。
 
 | 成员角色 | 怎么挑 | 缺档回退 |
 |---|---|---|
-| 规划者 / 架构师（拆主目标、定契约、根因诊断） | Tier 1 旗舰，推理档给 `high` 或 `max` | 继承 Lead 同款 + 拉高推理档 |
-| 审美 / UI 设计者（视觉层级、版式、交互走查） | Tier 1 审美旗舰（优先 Claude Opus / Gemini Carbon·Neon），推理档 `high` | 继承 Lead 同款 |
-| 执行者 / 实现者（按契约改代码、带绿自验） | Tier 2 主力执行档（DeepSeek `4.1flash` / Gemini `h*` 或 `flash` / Sonnet），推理档 `medium` 或 `high` | 继承 Lead 同款，或 Tier 1 降一档推理档提速 |
+| 规划者 / 架构师（拆主目标、定契约、根因诊断） | Tier 1 旗舰（含 MiniMax M4），推理档给 `high` 或 `max` | 继承 Lead 同款 + 拉高推理档 |
+| 审美 / UI 设计者（视觉层级、版式、交互走查） | Tier 1 审美旗舰（优先 Claude Opus / Gemini Carbon·Neon / MiniMax M4），推理档 `high` | 继承 Lead 同款 |
+| 执行者 / 实现者（按契约改代码、带绿自验） | Tier 2 主力执行档（DeepSeek `4.1flash` / Gemini `h*` 或 `flash` / Sonnet / MiniMax M4），推理档 `medium` 或 `high` | 继承 Lead 同款，或 Tier 1 降一档推理档提速 |
 | 独立验收者（一次扫全、核 diff、交叉核对） | 优先选与实现者**不同家族的异构** Tier 2（审美/架构终审可用 Tier 1） | 不同独立成员且不低于实现者档位 |
 | 探路 / 查证 / 汇总（只读检索、读日志、写 `team-digest`） | Tier 3 极速便宜档，推理档给 `low` | 回退 Tier 2 或 Lead 降推理档 |
 

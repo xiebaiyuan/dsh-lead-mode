@@ -7,9 +7,9 @@
 A Lead workflow plugin for DeepSeek Harness (DSH): the Lead model plans, delegates, and reports conclusions, while members explore, build, and run independent verification. DSH provides the tools; this plugin supplies the method.
 
 [![npm version](https://img.shields.io/npm/v/dsh-lead-mode?color=4D6BFE)](https://www.npmjs.com/package/dsh-lead-mode)
-[![dsh version](https://img.shields.io/badge/dsh-%5E0.2.3--alpha.3-4D6BFE)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/package.json)
+[![dsh version](https://img.shields.io/badge/dsh-~0.2.2--rc.5%20%7C%7C%20%5E0.2.3--alpha.3-4D6BFE)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/package.json)
 [![license](https://img.shields.io/badge/license-MIT-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/LICENSE)
-[![tests](https://img.shields.io/badge/tests-68%20passing-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
+[![tests](https://img.shields.io/badge/tests-86%20passing-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
 [![downloads](https://img.shields.io/npm/dm/dsh-lead-mode)](https://www.npmjs.com/package/dsh-lead-mode)
 [![CI](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml/badge.svg)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
 
@@ -21,11 +21,11 @@ A Lead workflow plugin for DeepSeek Harness (DSH): the Lead model plans, delegat
 
 ## What it is
 
-A Lead workflow plugin for DSH (DeepSeek Harness). Current release: `0.3.2`, targeting hosts `^0.2.3-alpha.3` and Node.js `>= 24.22.3` (hosts on `0.2.2` should stay on `0.2.22`), MIT licensed.
+A Lead workflow plugin for DSH (DeepSeek Harness). Current release: `0.3.4`, targeting hosts `~0.2.2-rc.5 || ^0.2.3-alpha.3` and Node.js `>= 24.9.0`, MIT licensed.
 
 The official Agent Teams runtime gives the model delegation primitives (`spawn_teammate`, `send_message`, `team_task_*` on older hosts; `subagent`, `send_message`, `team_task_*`, and automatic settlement notices on newer hosts). What the runtime leaves unspecified is the operating discipline: when to split work, who owns which files, how to wait without polling, how to verify output independently, and when to stop or escalate.
 
-This plugin adds that method layer through two presets (`Lead · PTC` and `Lead · Create`), two runtime skills (`lead-mode` and `team-digest`), one diagnostic command (`/lead-mode`), and a standing Lead instruction injected only for `lead-*` root sessions. Official presets stay untouched, and host behavior is unchanged.
+This plugin adds that method layer through two presets (`Lead · PTC` and `Lead · Create`), two runtime skills (`lead-mode` and `team-digest`), one diagnostic command (`/lead-mode`), seven scoped `lead_*` control tools (`lead_activity`, `lead_job_kill`, `lead_compact`, `lead_switch_model`, `lead_decision_post` / `lead_decision_list` / `lead_decision_clear`) plus a `/decide` decision-inbox command, and a standing Lead instruction injected only for `lead-*` root sessions. Official presets stay untouched, and host behavior is unchanged.
 
 It complements official Team mode rather than replacing it. When Team tools are absent, the Lead stops and hands you the exact command or menu switch to enable them.
 
@@ -60,7 +60,7 @@ dsh plugin --profile <your profile> add dsh-lead-mode
 ```
 
 2. **Enable the official Team runtime.**
-   - **Newer hosts (this release requires `^0.2.3-alpha.3`)**: Open the **Models & Reasoning Level** menu in your session and enable **Agent team collaboration** (labeled **Use agent team** on earlier previews).
+   - **Newer hosts (`~0.2.2-rc.5 || ^0.2.3-alpha.3`)**: Open the **Models & Reasoning Level** menu in your session and enable **Agent team collaboration** (labeled **Use agent team** on earlier previews).
    - **Older hosts (`<= 0.2.2-rc.1`)**: Install the official profile package, matching the version pin to `dsh --version`:
 
 ```bash
@@ -168,12 +168,12 @@ Five reference guides under `skills/lead-mode/references/` load only when releva
 
 | Item | Behavior & limit |
 |---|---|
-| Host & runtime | Requires `dsh ^0.2.3-alpha.3` (`engines.dsh`) and Node.js `>= 24.22.3` (`0.2.2` hosts should stay on `0.2.22`) |
+| Host & runtime | Requires `dsh ~0.2.2-rc.5 || ^0.2.3-alpha.3` (`engines.dsh`) and Node.js `>= 24.9.0` |
 | Agent Teams | Supports both generations; selecting `lead-*` presets enables official Team automatically |
 | Profile scope | Presets mirror web-app presets and apply only to desktop or Web profiles |
 | Subagent models | Host **Subagent → Model selection** is off by default; when unset, `defaultModel` (if configured) takes precedence over inheriting the parent route, and `0.2.3+` applies setting edits live on the next delegation |
 | Interrupting members | The tool's own `interrupt` parameter defaults to `true`, but the official `ptc`/`cordis` baselines and the `lead-*` presets all set `interrupt: false`; ask the user to enable it before issuing hard interrupts |
-| Host footprint | `cordis.patch.yml` has only 3 `insert` entries (plugin + 2 presets); registers zero tools, lifecycle hooks, or request interceptors |
+| Host footprint | `cordis.patch.yml` has only 3 `insert` entries (plugin + 2 presets) and registers no global tools; seven `lead_*` tools and a tool-level write guard mount only on `lead-*` root sessions when the host exposes a scoped tool registry. No request interceptors |
 | Graceful degradation | If `skills`, `commands`, or `agentTeams` is missing, the plugin still mounts, logs a warning, and skips only that surface |
 | Explicit Team opt-in | Enabling the session switch or installing the legacy profile package is always an explicit user action |
 

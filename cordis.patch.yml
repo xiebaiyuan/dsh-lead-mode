@@ -1,4 +1,6 @@
-# dsh-lead-mode bundle patch (0.3.2, targeting dsh ^0.2.3-alpha.3)
+# dsh-lead-mode bundle patch (targeting dsh ~0.2.2-rc.5 || ^0.2.3-alpha.3)
+#
+# Compatible with both DSH 0.2.2-rc.5 and 0.2.3-alpha.3+.
 #
 # Three inserts.
 #
@@ -12,22 +14,26 @@
 #    `subagent_fork`) receive only the teammate closing contract. Official presets
 #    (`standard`, `ptc`, `cordis`) are never touched.
 # 2. `preset-lead-ptc` — the Lead preset for PTC sessions. Its `config.plugins`
-#    mirrors the official 0.2.3-alpha.3 `ptc` preset row for row (keeping the
-#    official English `persona` baseline so forked/spawned descendants never
-#    inherit Lead's "do not write code" rule from a static persona), except for
-#    two documented differences:
+#    mirrors the official `ptc` preset row for row (keeping the official English
+#    `persona` baseline so forked/spawned descendants never inherit Lead's
+#    "do not write code" rule from a static persona), with three documented
+#    differences:
 #    - `skill-filesystem` omits `customSkillDirs` (which relies on `baseUrl` to
 #      resolve `@deepseek-ai/dsh-agent-preset/package.json` and throws from an
 #      external plugin package).
 #    - `delegation` → `tool-subagent.config` adds `agentPreset: ptc`, so spawned
 #      members run cleanly on the official `ptc` preset.
+#    - Dual-version conditional rows (`disabled: !!js`) select the installed host
+#      package for the two renamed pairs between 0.2.2-rc.5 and 0.2.3-alpha.3+:
+#      `tool-registry-ptc` / `tool-executor-ptc` and `tool-document` / `tool-office`.
 # 3. `preset-lead-cordis` — the Lead preset for creator work (mirroring the
-#    official 0.2.3-alpha.3 `cordis` preset). Keeps the official English
-#    `persona` baseline, omits `customSkillDirs` on `skill-filesystem` for the
-#    same `baseUrl` reason, and sets `agentPreset: cordis` on `tool-subagent`.
+#    official `cordis` preset, compatible with both 0.2.2-rc.5 and 0.2.3-alpha.3+).
+#    Keeps the official English `persona` baseline, omits `customSkillDirs` on
+#    `skill-filesystem` for the same `baseUrl` reason, and sets
+#    `agentPreset: cordis` on `tool-subagent`.
 #
-# This plugin does NOT mount the Team runtime. On DSH ^0.2.3-alpha.3, Team
-# tools ship with the base bundle and teammates are `subagent`s; selecting
+# This plugin does NOT mount the Team runtime. On DSH ~0.2.2-rc.5 || ^0.2.3-alpha.3,
+# Team tools ship with the base bundle and teammates are `subagent`s; selecting
 # `lead-ptc` or `lead-cordis` automatically enables Team for that root session.
 
 - insert:
@@ -160,10 +166,18 @@
               searchTimeoutMs: 60000
           - id: tool-registry-ptc
             name: '@deepseek-ai/dsh-tool-registry-ptc'
+            disabled: !!js "!(ctx.get('pluginPackages')?.packageOf('@deepseek-ai/dsh-tool-registry-ptc', ctx.baseUrl) ?? (() => { try { process.getBuiltinModule('node:module').createRequire(ctx.baseUrl).resolve('@deepseek-ai/dsh-tool-registry-ptc/package.json'); return true } catch { return false } })())"
+          - id: tool-executor-ptc
+            name: '@deepseek-ai/dsh-tool-executor-ptc'
+            disabled: !!js "!(ctx.get('pluginPackages')?.packageOf('@deepseek-ai/dsh-tool-executor-ptc', ctx.baseUrl) ?? (() => { try { process.getBuiltinModule('node:module').createRequire(ctx.baseUrl).resolve('@deepseek-ai/dsh-tool-executor-ptc/package.json'); return true } catch { return false } })())"
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
           - id: tool-document
             name: '@deepseek-ai/dsh-tool-document'
+            disabled: !!js "!(ctx.get('pluginPackages')?.packageOf('@deepseek-ai/dsh-tool-document', ctx.baseUrl) ?? (() => { try { process.getBuiltinModule('node:module').createRequire(ctx.baseUrl).resolve('@deepseek-ai/dsh-tool-document/package.json'); return true } catch { return false } })())"
+          - id: tool-office
+            name: '@deepseek-ai/dsh-tool-office'
+            disabled: !!js "!(ctx.get('pluginPackages')?.packageOf('@deepseek-ai/dsh-tool-office', ctx.baseUrl) ?? (() => { try { process.getBuiltinModule('node:module').createRequire(ctx.baseUrl).resolve('@deepseek-ai/dsh-tool-office/package.json'); return true } catch { return false } })())"
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: !!js "!ctx.get('profileContext')"

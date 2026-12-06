@@ -9,7 +9,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { LEAD_ROLE_SECTION } from '../lib/index.js'
-import { parseYamlLite } from '../test/support/yaml-lite.mjs'
+import { isJsExpr, parseYamlLite } from '../test/support/yaml-lite.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const patchPath = resolve(repoRoot, 'cordis.patch.yml')
@@ -32,6 +32,22 @@ const EXPECTED_PRESET_IDS = ['lead-ptc', 'lead-cordis']
 const EXPECTED_CHILD_PRESETS = {
   'lead-ptc': 'ptc',
   'lead-cordis': 'cordis',
+}
+const EXPECTED_PTC_DUAL_VERSION_ROWS = [
+  ['tool-registry-ptc', '@deepseek-ai/dsh-tool-registry-ptc'],
+  ['tool-executor-ptc', '@deepseek-ai/dsh-tool-executor-ptc'],
+  ['tool-document', '@deepseek-ai/dsh-tool-document'],
+  ['tool-office', '@deepseek-ai/dsh-tool-office'],
+]
+
+function unquoteYamlJsExpr(expr) {
+  if (expr.length >= 2 && expr[0] === '"' && expr[expr.length - 1] === '"') {
+    return expr.slice(1, -1).replaceAll('\\"', '"')
+  }
+  if (expr.length >= 2 && expr[0] === "'" && expr[expr.length - 1] === "'") {
+    return expr.slice(1, -1).replaceAll("''", "'")
+  }
+  return expr
 }
 
 const presets = entries.filter((e) => e.name === '@deepseek-ai/dsh-agent-preset')
@@ -87,6 +103,23 @@ for (const preset of presets) {
     throw new Error(
       `${id} 的 delegation.tool-subagent.config.agentPreset 期望 ${EXPECTED_CHILD_PRESETS[id]}，实际 ${JSON.stringify(toolSubagent?.config?.agentPreset)}`,
     )
+  }
+
+  if (id === 'lead-ptc') {
+    for (const [rowId, pkgName] of EXPECTED_PTC_DUAL_VERSION_ROWS) {
+      const row = plugins.find((p) => p.id === rowId)
+      if (!row) {
+        throw new Error(`${id} 缺少双版本条件行 ${rowId}`)
+      }
+      if (row.name !== pkgName) {
+        throw new Error(`${id} 的 ${rowId} 包名期望 ${pkgName}，实际 ${JSON.stringify(row.name)}`)
+      }
+      if (!isJsExpr(row.disabled)) {
+        throw new Error(`${id} 的 ${rowId} 必须带 !!js disabled 条件表达式`)
+      }
+      const source = unquoteYamlJsExpr(row.disabled.__jsExpr)
+      new Function('ctx', `return (${source})`)
+    }
   }
 
   const order = preset.config?.order

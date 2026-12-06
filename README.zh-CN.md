@@ -7,9 +7,9 @@
 给 DeepSeek Harness（DSH）加上 Lead 工作法：模型只做判断、拆活、派活与讲结论，查证、写代码与独立验收交给成员。工具官方给，方法这里补。
 
 [![npm 版本](https://img.shields.io/npm/v/dsh-lead-mode?color=4D6BFE)](https://www.npmjs.com/package/dsh-lead-mode)
-[![dsh 版本](https://img.shields.io/badge/dsh-%5E0.2.3--alpha.3-4D6BFE)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/package.json)
+[![dsh 版本](https://img.shields.io/badge/dsh-~0.2.2--rc.5%20%7C%7C%20%5E0.2.3--alpha.3-4D6BFE)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/package.json)
 [![许可](https://img.shields.io/badge/license-MIT-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/LICENSE)
-[![测试](https://img.shields.io/badge/tests-68%20passing-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
+[![测试](https://img.shields.io/badge/tests-86%20passing-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
 [![下载量](https://img.shields.io/npm/dm/dsh-lead-mode)](https://www.npmjs.com/package/dsh-lead-mode)
 [![CI](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml/badge.svg)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
 
@@ -21,11 +21,11 @@
 
 ## 这是什么
 
-DSH（DeepSeek Harness）的 Lead 工作法插件。当前版本 `0.3.2`，要求宿主 `^0.2.3-alpha.3` 与 Node.js `>= 24.22.3`（`0.2.2` 旧版宿主请安装 `dsh-lead-mode@0.2.22`），MIT 许可。
+DSH（DeepSeek Harness）的 Lead 工作法插件。当前版本 `0.3.4`，要求宿主 `~0.2.2-rc.5 || ^0.2.3-alpha.3` 与 Node.js `>= 24.9.0`，MIT 许可。
 
 官方 Agent Teams 运行时只提供派活原语：老一代有 `spawn_teammate`、`send_message`、`team_task_*`；新一代用 `subagent` 建成员，保留 `send_message` 与 `team_task_*`，并由运行时自动投递收工通知，不需要 `wait_agent` 轮询。至于什么时候拆活、文件怎么隔离、怎么等齐、怎么独立验收、卡住何时止损，运行时不管。
 
-装上本插件后多出四样东西：两个预置（「Lead · PTC」「Lead · 创造」）、两个运行时 skill（`lead-mode`、`team-digest`）、一条 `/lead-mode` 自检命令，以及一段仅注入 `lead-*` 根会话的常驻 Lead 指令。官方预置一字不改，宿主行为也保持原样。
+装上本插件后多出这些能力：两个预置（「Lead · PTC」「Lead · 创造」）、两个运行时 skill（`lead-mode`、`team-digest`）、一条 `/lead-mode` 自检命令、7 个按宿主能力挂载且只作用于 `lead-*` 根会话的 `lead_*` 控制面工具（`lead_activity`、`lead_job_kill`、`lead_compact`、`lead_switch_model`、`lead_decision_post` / `lead_decision_list` / `lead_decision_clear`）与 `/decide` 待决策收件箱命令，以及一段仅注入 `lead-*` 根会话的常驻 Lead 指令。官方预置一字不改。
 
 它和官方 Team 模式配合工作，不替代 Team 运行时。没开 Team 时，模型会停手并给出下一步操作，不会硬撑着自己干完。
 
@@ -62,7 +62,7 @@ dsh plugin --profile <你的 profile 名> add dsh-lead-mode
 ```
 
 2. **开启官方 Team 运行时。**
-   - **新一代宿主（本版本要求 `^0.2.3-alpha.3`）**：打开会话右上「模型与推理等级」菜单里的**「开启智能体团队协作」**（旧版本叫「使用智能体团队」）。
+   - **新一代宿主（`~0.2.2-rc.5 || ^0.2.3-alpha.3`）**：打开会话右上「模型与推理等级」菜单里的**「开启智能体团队协作」**（旧版本叫「使用智能体团队」）。
    - **老一代宿主（`<= 0.2.2-rc.1`）**：菜单里没有这个开关，需安装官方 profile 包，并把版本号换成 `dsh --version` 的输出：
 
 ```bash
@@ -170,12 +170,12 @@ Team 开关是会话级的：模型与推理等级菜单里打开「开启智能
 
 | 项 | 说明 |
 |---|---|
-| 宿主与 Node | 要求 `dsh ^0.2.3-alpha.3`（`engines.dsh`），Node.js `>= 24.22.3`（`0.2.2` 旧宿主请用 `0.2.22`） |
+| 宿主与 Node | 要求 `dsh ~0.2.2-rc.5 || ^0.2.3-alpha.3`（`engines.dsh`），Node.js `>= 24.9.0` |
 | Agent Teams | 两代均支持，按运行时工具清单判断；选 `lead-*` 预置自动开启官方 Team |
 | 预置适用面 | 镜像自 web-app 预置，只适用于桌面端与 Web profile |
 | 子智能体模型 | 宿主「子智能体 → 模型选择」默认关闭；关着时未配置 `defaultModel` 跟随父路由，设了 `defaultModel` 时优先走 `defaultModel`；`0.2.3+` 修改设置实时生效 |
 | 打断成员 | 工具自身的 `interrupt` 参数默认是 `true`，但官方 `ptc`/`cordis` 基线与两个 `lead-*` 预置都显式写了 `interrupt: false`；硬打断前需请用户开启 |
-| 宿主零侵入 | `cordis.patch.yml` 只有三行 `insert`（插件本体 + 两个预置），不注册工具、不监听生命周期、不拦截请求，卸载即回收 |
+| 宿主零侵入 | `cordis.patch.yml` 只有三行 `insert`（插件本体 + 两个预置），补丁本身不注册全局工具；7 个 `lead_*` 工具与工具级写守卫只按宿主能力挂载到 `lead-*` 根会话，不拦截请求 |
 | 缺服务降级 | `skills`、`commands`、`agentTeams` 任一缺失时插件仍挂载，仅打 warning 并停用对应能力 |
 | 不代开 Team | 开会话开关或装老版本 profile 包都必须由用户显式执行 |
 

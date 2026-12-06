@@ -1,6 +1,6 @@
 {
   "$note": "独立模型能力参考配置：随渠道与主力版本迭代直接更新本文件；仅用于对 list_subagent_models() 实返清单做能力归档，实际传参必须逐字抄写实返原文。",
-  "updated": "2026-11-26",
+  "updated": "2026-12-06",
   "matchingRules": {
     "caseInsensitive": true,
     "ignoreProviderPrefix": true,
@@ -37,6 +37,15 @@
           "examples": ["gpt-sol (最大版本号)", "gpt-astra (最大版本号)"],
           "note": "GPT 仅限 sol 或 astra 系列（渠道名可能带或不带 gpt 前缀），同族多个版本必选版本号数字最大者",
           "strengths": ["planning", "architecture", "root_cause"]
+        },
+        {
+          "family": "minimax",
+          "matchAll": ["minimax", "m4"],
+          "ignoreSeparators": true,
+          "versionRule": "highest_number",
+          "examples": ["minimax-m4", "MiniMax-M4", "minimax/m4"],
+          "note": "MiniMax M4 同时覆盖方案制定与前端审美开发（Tier 1 推理档给 high）及主力执行（Tier 2）",
+          "strengths": ["planning", "architecture", "aesthetic"]
         }
       ]
     },
@@ -70,6 +79,15 @@
           "versionRule": "highest_number",
           "examples": ["claude-sonnet"],
           "strengths": ["coding", "balanced"]
+        },
+        {
+          "family": "minimax",
+          "matchAll": ["minimax", "m4"],
+          "ignoreSeparators": true,
+          "versionRule": "highest_number",
+          "examples": ["minimax-m4", "MiniMax-M4", "minimax/m4"],
+          "note": "MiniMax M4 可承担主力执行与前端开发；异构独立验收时优先换用不同家族",
+          "strengths": ["coding", "frontend", "balanced"]
         }
       ]
     },
@@ -95,7 +113,7 @@
     },
     "aesthetic_designer": {
       "preferTier": "tier1_planner_designer",
-      "preferFamilies": ["claude", "gemini"],
+      "preferFamilies": ["claude", "gemini", "minimax"],
       "effort": "high",
       "fallback": ["tier1_any", "inherit_lead"]
     },

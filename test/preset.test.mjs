@@ -1,10 +1,12 @@
 // 预置结构与 Lead 角色段断言。
 //
-// 1. 两个额外预置（lead-ptc 与 lead-cordis）必须逐行镜像 0.2.3-alpha.3 官方
-//    ptc / cordis 预置，保持官方英文 persona 基线，只在两处做有文档记录的偏离：
+// 1. 两个额外预置（lead-ptc 与 lead-cordis）镜像 0.2.3-alpha.3 官方 ptc / cordis
+//    预置并向后兼容 0.2.2-rc.5，保持官方英文 persona 基线，只在以下文档记录处偏离：
 //    - skill-filesystem 省略 customSkillDirs（依赖 baseUrl 解析宿主包，外部包会抛错）；
 //    - delegation.tool-subagent 配置 agentPreset（ptc / cordis），让 spawn 成员
-//      直接运行干净的官方预置。
+//      直接运行干净的官方预置；
+//    - lead-ptc 对 0.2.2-rc.5 与 0.2.3-alpha.3+ 的两对改名包补齐双版本 disabled 条件行
+//      （tool-registry-ptc / tool-executor-ptc、tool-document / tool-office）。
 // 2. Lead 指挥指令（LEAD_ROLE_SECTION）改由 lib/index.js 通过 systemPrompt.section
 //    按「lead-* 预置 + 根 Agent」动态注入，因此不再出现在静态 persona 里。
 
@@ -15,7 +17,7 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 
 import { LEAD_ROLE_SECTION, TEAMMATE_CLOSING_SECTION } from '../lib/index.js'
-import { parseYamlLite } from './support/yaml-lite.mjs'
+import { isJsExpr, parseYamlLite } from './support/yaml-lite.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const patchPath = resolve(repoRoot, 'cordis.patch.yml')
@@ -37,7 +39,9 @@ const TEAM_RUNTIME_PACKAGES = [
  *
  * `skip` 里的行走专门断言：
  * - `skill-filesystem` 在两个预置上都不带 `customSkillDirs`；
- * - `delegation` 仅在 `tool-subagent.config` 多出一个 `agentPreset`。
+ * - `delegation` 仅在 `tool-subagent.config` 多出一个 `agentPreset`；
+ * - `lead-ptc` 的 `tool-registry-ptc` 与 `tool-document` 带双版本 `disabled: !!js` 表达式；
+ * - `extraIds` 是 `lead-ptc` 为兼容 `0.2.2-rc.5` 额外补齐的条件行（`tool-executor-ptc`、`tool-office`）。
  */
 const PRESETS = [
   {
@@ -47,7 +51,8 @@ const PRESETS = [
     order: 5,
     fixture: ptcFixturePath,
     childPreset: 'ptc',
-    skip: ['skill-filesystem', 'delegation'],
+    skip: ['skill-filesystem', 'delegation', 'tool-registry-ptc', 'tool-document'],
+    extraIds: ['tool-executor-ptc', 'tool-office'],
   },
   {
     loaderId: 'preset-lead-cordis',
@@ -57,8 +62,28 @@ const PRESETS = [
     fixture: createFixturePath,
     childPreset: 'cordis',
     skip: ['skill-filesystem', 'delegation'],
+    extraIds: [],
   },
 ]
+
+const PTC_DUAL_VERSION_ROWS = [
+  { id: 'tool-registry-ptc', name: '@deepseek-ai/dsh-tool-registry-ptc' },
+  { id: 'tool-executor-ptc', name: '@deepseek-ai/dsh-tool-executor-ptc' },
+  { id: 'tool-document', name: '@deepseek-ai/dsh-tool-document' },
+  { id: 'tool-office', name: '@deepseek-ai/dsh-tool-office' },
+]
+
+function extractJsExpr(node, label) {
+  assert.ok(isJsExpr(node), `${label} 必须是 !!js 表达式`)
+  const raw = node.__jsExpr
+  if (raw.length >= 2 && raw[0] === '"' && raw[raw.length - 1] === '"') {
+    return raw.slice(1, -1).replaceAll('\\"', '"')
+  }
+  if (raw.length >= 2 && raw[0] === "'" && raw[raw.length - 1] === "'") {
+    return raw.slice(1, -1).replaceAll("''", "'")
+  }
+  return raw
+}
 
 /** 把一条 insert 里的插件行摊平，组行连同子行一起返回。 */
 function flatten(plugins, acc = []) {
@@ -191,26 +216,26 @@ test('完整安装命令与版本号在 skill 里，没丢', async () => {
   assert.ok(skill.includes('RETIRED_BUNDLES'), 'skill 要写明新宿主不要装这个包')
 })
 
-test('每个预置的行 id 集合与对应官方预置完全相同', async () => {
+test('每个预置的行 id 集合与对应官方预置（加双版本兼容行）完全一致', async () => {
   const { byId } = findLeadPresets(await loadPatch())
   for (const expected of PRESETS) {
     const presetPlugins = byId.get(expected.id).config.plugins
     const fixturePlugins = await loadFixturePlugins(expected.fixture)
 
     const leadIds = presetPlugins.map((row) => row.id)
-    const fixtureIds = fixturePlugins.map((row) => row.id)
+    const expectedIds = [...fixturePlugins.map((row) => row.id), ...expected.extraIds]
 
     assert.deepEqual(
       [...leadIds].sort(),
-      [...fixtureIds].sort(),
-      `${expected.id} 与官方预置的行 id 集合必须相同。lead 多出 ${leadIds.filter((id) => !fixtureIds.includes(id))}，官方多出 ${fixtureIds.filter((id) => !leadIds.includes(id))}`,
+      [...expectedIds].sort(),
+      `${expected.id} 与预期行 id 集合必须相同。lead 多出 ${leadIds.filter((id) => !expectedIds.includes(id))}，缺少 ${expectedIds.filter((id) => !leadIds.includes(id))}`,
     )
-    assert.equal(leadIds.length, fixtureIds.length, '行数必须相同')
+    assert.equal(leadIds.length, expectedIds.length, '行数必须相同')
     assert.equal(new Set(leadIds).size, leadIds.length, '行 id 不能重复')
   }
 })
 
-test('除 skill-filesystem 与 delegation.tool-subagent.agentPreset 外，其余行与官方 0.2.3-alpha.3 fixture 逐字段一致', async () => {
+test('除豁免行外，其余行与官方 0.2.3-alpha.3 fixture 逐字段一致', async () => {
   const { byId } = findLeadPresets(await loadPatch())
   for (const expected of PRESETS) {
     const presetPlugins = byId.get(expected.id).config.plugins
@@ -245,7 +270,7 @@ test('除 skill-filesystem 与 delegation.tool-subagent.agentPreset 外，其余
   }
 })
 
-test('lead-ptc 与 lead-cordis 已同步 0.2.3-alpha.3 包名并省略 customSkillDirs', async () => {
+test('lead-ptc 与 lead-cordis 具备双版本兼容行并省略 customSkillDirs', async () => {
   const { byId } = findLeadPresets(await loadPatch())
   const raw = await readFile(patchPath, 'utf8')
 
@@ -260,11 +285,14 @@ test('lead-ptc 与 lead-cordis 已同步 0.2.3-alpha.3 包名并省略 customSki
     assert.equal(toolFs.config, undefined, `${expected.id} 的 tool-fs 应遵循官方默认开启 applyPatch`)
   }
 
-  const ptcIds = byId.get('lead-ptc').config.plugins.map((row) => row.id)
-  assert.ok(ptcIds.includes('tool-registry-ptc'), 'lead-ptc 必须使用 tool-registry-ptc')
-  assert.ok(ptcIds.includes('tool-document'), 'lead-ptc 必须使用 tool-document')
-  assert.ok(!ptcIds.includes('tool-executor-ptc'), 'lead-ptc 不应残留已移除的 tool-executor-ptc')
-  assert.ok(!ptcIds.includes('tool-office'), 'lead-ptc 不应残留已改名的 tool-office')
+  const ptcById = new Map(byId.get('lead-ptc').config.plugins.map((row) => [row.id, row]))
+  for (const { id, name } of PTC_DUAL_VERSION_ROWS) {
+    const row = ptcById.get(id)
+    assert.ok(row !== undefined, `lead-ptc 必须包含双版本兼容行 ${id}`)
+    assert.equal(row.name, name, `lead-ptc 的 ${id} 包名必须为 ${name}`)
+    assert.equal(row.config, undefined, `lead-ptc 的 ${id} 不应带额外 config`)
+    assert.ok(isJsExpr(row.disabled), `lead-ptc 的 ${id} 必须用 !!js 条件启用`)
+  }
 
   const cordisSkill = byId.get('lead-cordis').config.plugins.find((row) => row.id === 'tool-skill')
   assert.deepEqual(cordisSkill.config?.excludedSkills, ['official-plugins', 'personalized-pages'])
@@ -274,6 +302,66 @@ test('lead-ptc 与 lead-cordis 已同步 0.2.3-alpha.3 包名并省略 customSki
   assert.ok(ptcAt > 0 && cordisAt > ptcAt)
   assert.ok(raw.slice(ptcAt, cordisAt).includes('customSkillDirs') && raw.slice(ptcAt, cordisAt).includes('baseUrl'))
   assert.ok(raw.slice(cordisAt).includes('customSkillDirs') && raw.slice(cordisAt).includes('baseUrl'))
+})
+
+test('lead-ptc 双版本 disabled 表达式在 0.2.2-rc.5 与 0.2.3-alpha.3 宿主下准确二选一', async () => {
+  const { byId } = findLeadPresets(await loadPatch())
+  const ptcById = new Map(byId.get('lead-ptc').config.plugins.map((row) => [row.id, row]))
+
+  const evaluators = new Map(
+    PTC_DUAL_VERSION_ROWS.map(({ id }) => {
+      const row = ptcById.get(id)
+      assert.ok(row !== undefined, `缺少行 ${id}`)
+      const expr = extractJsExpr(row.disabled, `lead-ptc.${id}.disabled`)
+      return [id, new Function('ctx', `return (${expr})`)]
+    }),
+  )
+
+  function makeMockCtx(installedPackages) {
+    const set = new Set(installedPackages)
+    return {
+      baseUrl: 'file:///nonexistent/dsh-host/package.json',
+      get(service) {
+        if (service !== 'pluginPackages') return undefined
+        return {
+          packageOf(pkgName) {
+            return set.has(pkgName) ? { name: pkgName } : undefined
+          },
+        }
+      },
+    }
+  }
+
+  // 0.2.2-rc.5：仅命中 tool-executor-ptc 与 tool-office
+  const rc5Ctx = makeMockCtx([
+    '@deepseek-ai/dsh-tool-executor-ptc',
+    '@deepseek-ai/dsh-tool-office',
+  ])
+  assert.equal(evaluators.get('tool-executor-ptc')(rc5Ctx), false)
+  assert.equal(evaluators.get('tool-office')(rc5Ctx), false)
+  assert.equal(evaluators.get('tool-registry-ptc')(rc5Ctx), true)
+  assert.equal(evaluators.get('tool-document')(rc5Ctx), true)
+
+  // 0.2.3-alpha.3：仅命中 tool-registry-ptc 与 tool-document
+  const alpha3Ctx = makeMockCtx([
+    '@deepseek-ai/dsh-tool-registry-ptc',
+    '@deepseek-ai/dsh-tool-document',
+  ])
+  assert.equal(evaluators.get('tool-registry-ptc')(alpha3Ctx), false)
+  assert.equal(evaluators.get('tool-document')(alpha3Ctx), false)
+  assert.equal(evaluators.get('tool-executor-ptc')(alpha3Ctx), true)
+  assert.equal(evaluators.get('tool-office')(alpha3Ctx), true)
+
+  // 兜底分支：无 pluginPackages 服务且 resolve 不命中时，4 项安全返回 true 不抛错
+  const emptyCtx = {
+    baseUrl: 'file:///nonexistent/dsh-host/package.json',
+    get() {
+      return undefined
+    },
+  }
+  for (const { id } of PTC_DUAL_VERSION_ROWS) {
+    assert.equal(evaluators.get(id)(emptyCtx), true, `无 pluginPackages 时 ${id} 应安全回退为 disabled=true`)
+  }
 })
 
 test('分组行保留 isolate realm，分组集合与官方预置一致', async () => {
