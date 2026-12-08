@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.6
+
+按 `writing-for-agents-cn` 对整套 skill 做瘦身、去重与分层重构，将 `skills/lead-mode/SKILL.md` 从 554 行（~59KB）压至 346 行（~31KB），单次读取不再截断，同时保留全部规则与测试防线。
+
+- **低频分支外挂 `references/`**。新建 `references/handoff-and-escalation.md`（承接上下文压缩交接四步与同模型专家升级）与 `references/dsh-context.md`（承接可选编队页入口）；更新 `references/old-gen.md`（对齐 ≤ `0.2.2-rc.1` 版本边界、吸收 4 条硬约束、`maxMembers`、身份切换声明指针与新章节号），主文件顺排重编号为 §1–§11 并同步全部交叉引用。
+- **跨文件去重与口径收口**。将 `fork` 身份切换声明、L0/L1/L2 验收预算、锚点更新与不断链、`wait_agent` 禁用原因、`leftovers.md` 五列格式五组重复收口为单一事实源；`lead-mode` 的 `description` 改为纯触发场景；`long-horizon.md` 统一用「轮」计数（「波 / Wave」仅用于阶段名）；删去 `SKILL.md` §5.1 本机私有 `diff` 例子与 §9 schema 参数枚举。
+- **补齐完成标准与防回归锁**。`SKILL.md` 全部流程节与 `team-digest/SKILL.md` 均补齐简短可判定完成标准；`test/smoke.test.mjs` 迁移 4 组外挂断言并锁定主文件触发指针，新增 `SKILL.md` 体量上限（`< 36KB`）与 `skills/` 全目录 `writing-for-agents-cn` 硬门槛零命中测试（88/88 通过）；`package.json` 升至 `0.3.6`。
+
 ## 0.3.5
 
 给 Lead 补充「简单或已知问题直接回答」约束，避免面对无需查仓或深入分析的提问时机械派单。

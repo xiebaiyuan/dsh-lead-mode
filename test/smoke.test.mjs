@@ -515,45 +515,49 @@ test('skill 正文写明唤醒规则与不要轮询', async () => {
   )
 })
 
-test('skill 正文写明 teammate 不能单独指定模型', async () => {
+test('老一代参考写明 teammate 不能单独指定模型，且主文件有触发指针', async () => {
   const { body } = await readSkillBody()
+  assert.ok(body.includes('references/old-gen.md'), 'SKILL.md 必须指向 references/old-gen.md')
 
+  const oldGen = await readFile(resolve(repoRoot, 'skills/lead-mode/references/old-gen.md'), 'utf8')
   assert.ok(
-    /不能单独指定|不能指定/.test(body),
-    'skill 必须写明 spawn_teammate 无法单独指定模型',
+    /不能单独指定|不能指定/.test(oldGen),
+    'old-gen.md 必须写明 spawn_teammate 无法单独指定模型',
   )
   assert.ok(
-    body.includes('继承'),
-    'skill 必须写明 teammate 继承 Lead 的模型',
+    oldGen.includes('继承'),
+    'old-gen.md 必须写明 teammate 继承 Lead 的模型',
   )
   assert.ok(
-    body.includes('subagent'),
-    'skill 必须给出想按任务挑模型时的替代路径（经典 subagent）',
+    oldGen.includes('subagent'),
+    'old-gen.md 必须给出想按任务挑模型时的替代路径（经典 subagent）',
   )
 })
 
 // 看整队状态与通信的入口指向 dsh-context 的编队页。删掉友链就会红。
 const DSH_CONTEXT_REPO = 'https://github.com/bowenliang123/dsh-context'
 
-test('skill 正文给出编队页入口（dsh-context 友链）', async () => {
+test('编队页参考给出 dsh-context 友链入口，且主文件有触发指针', async () => {
   const { body } = await readSkillBody()
+  assert.ok(body.includes('references/dsh-context.md'), 'SKILL.md 必须指向 references/dsh-context.md')
 
-  assert.ok(body.includes('dsh-context'), 'skill 必须点名 dsh-context 插件')
+  const dshCtx = await readFile(resolve(repoRoot, 'skills/lead-mode/references/dsh-context.md'), 'utf8')
+  assert.ok(dshCtx.includes('dsh-context'), 'dsh-context.md 必须点名 dsh-context 插件')
   assert.ok(
-    body.includes(DSH_CONTEXT_REPO),
-    'skill 必须给出 dsh-context 的仓库地址，写清那是另一个项目',
+    dshCtx.includes(DSH_CONTEXT_REPO),
+    'dsh-context.md 必须给出 dsh-context 的仓库地址，写清那是另一个项目',
   )
-  assert.ok(body.includes('Apache-2.0'), 'skill 必须标出 dsh-context 的许可')
+  assert.ok(dshCtx.includes('Apache-2.0'), 'dsh-context.md 必须标出 dsh-context 的许可')
   assert.ok(
-    /不随本插件安装/.test(body),
-    'skill 必须写明 dsh-context 不随本插件安装、也不是依赖',
+    /不随本插件安装/.test(dshCtx),
+    'dsh-context.md 必须写明 dsh-context 不随本插件安装、也不是依赖',
   )
   assert.ok(
-    /编队|Fleet/.test(body),
-    'skill 必须写出编队 / Fleet 这个标签页名',
+    /编队|Fleet/.test(dshCtx),
+    'dsh-context.md 必须写出编队 / Fleet 这个标签页名',
   )
   for (const surface of ['Fleet Members', 'Tasks', 'Agent Comms']) {
-    assert.ok(body.includes(surface), `skill 必须列出编队页的 ${surface} 区块`)
+    assert.ok(dshCtx.includes(surface), `dsh-context.md 必须列出编队页的 ${surface} 区块`)
   }
 })
 
@@ -880,9 +884,12 @@ function sliceHeading(body, heading) {
   return rest.slice(0, next.index)
 }
 
-test('skill 正文给出检测成员会话被压缩的三步配方', async () => {
+test('交接参考给出检测成员会话被压缩的三步配方，且主文件有触发指针', async () => {
   const { body } = await readSkillBody()
-  const section = sliceHeading(body, '### 怎么检测')
+  assert.ok(body.includes('references/handoff-and-escalation.md'), 'SKILL.md 必须指向 references/handoff-and-escalation.md')
+
+  const handoff = await readFile(resolve(repoRoot, 'skills/lead-mode/references/handoff-and-escalation.md'), 'utf8')
+  const section = sliceHeading(handoff, '### 怎么检测')
 
   for (const token of [
     'list_agents',
@@ -902,9 +909,9 @@ test('skill 正文给出检测成员会话被压缩的三步配方', async () =>
   )
 })
 
-test('skill 正文的交接四步是四级有序表，覆盖三个处置工具', async () => {
-  const { body } = await readSkillBody()
-  const section = sliceHeading(body, '### 交接四步')
+test('交接参考的交接四步是四级有序表，覆盖三个处置工具', async () => {
+  const handoff = await readFile(resolve(repoRoot, 'skills/lead-mode/references/handoff-and-escalation.md'), 'utf8')
+  const section = sliceHeading(handoff, '### 交接四步')
 
   const levels = [...section.matchAll(/^\d+\. /gm)].length
   assert.ok(levels >= 4, `交接四步按代价排四级，实测 ${levels} 条`)
@@ -916,9 +923,9 @@ test('skill 正文的交接四步是四级有序表，覆盖三个处置工具',
   assert.ok(section.includes('重发窄单'), '第 2 级该是给同一成员重发窄单')
 })
 
-test('skill 正文写明 worklog 与 handoff 的位置与文件名约定', async () => {
-  const { body } = await readSkillBody()
-  const section = sliceHeading(body, '### 工作日志与交接文档放哪')
+test('交接参考写明 worklog 与 handoff 的位置与文件名约定', async () => {
+  const handoff = await readFile(resolve(repoRoot, 'skills/lead-mode/references/handoff-and-escalation.md'), 'utf8')
+  const section = sliceHeading(handoff, '### 工作日志与交接文档放哪')
 
   for (const token of ['.scratch/', 'worklog-', 'handoff-']) {
     assert.ok(section.includes(token), `命名约定必须出现 ${token}`)
@@ -930,9 +937,9 @@ test('skill 正文写明 worklog 与 handoff 的位置与文件名约定', async
   assert.ok(/不进 git/.test(section), '要写明 .scratch 不进 git')
 })
 
-test('skill 正文要求换人用 fresh，并写明 fork 拿不到前任历史', async () => {
-  const { body } = await readSkillBody()
-  const section = sliceHeading(body, '### 交接四步')
+test('交接参考要求换人用 fresh，并写明 fork 拿不到前任历史', async () => {
+  const handoff = await readFile(resolve(repoRoot, 'skills/lead-mode/references/handoff-and-escalation.md'), 'utf8')
+  const section = sliceHeading(handoff, '### 交接四步')
 
   const lines = section.split('\n')
   const start = lines.findIndex((line) => /^4\. /.test(line))
@@ -997,7 +1004,7 @@ function collectMarkdownFiles(dir, prefix) {
   return results.sort()
 }
 
-test('lead-mode 正文在路由表与 §12 指向 references/long-horizon.md', async () => {
+test('lead-mode 正文在路由表、§10 与难度升级参考指向 references/long-horizon.md', async () => {
   const { body } = await readSkillBody()
 
   const routing = sliceSection(body, '### 2.3 路由表：按你的组合读', 'skills/lead-mode/SKILL.md')
@@ -1009,40 +1016,43 @@ test('lead-mode 正文在路由表与 §12 指向 references/long-horizon.md', a
   const mainGoal = sliceSection(body, '### 主目标优先：枝节进遗留清单', 'skills/lead-mode/SKILL.md')
   assert.ok(
     mainGoal.includes('references/long-horizon.md'),
-    '§12 主目标优先一节必须指向 references/long-horizon.md',
+    '§10 主目标优先一节必须指向 references/long-horizon.md',
   )
 
-  const escalate = sliceSection(body, '### 难度升级：一次同模型专家', 'skills/lead-mode/SKILL.md')
+  const handoff = await readFile(resolve(repoRoot, 'skills/lead-mode/references/handoff-and-escalation.md'), 'utf8')
+  const escalateStart = handoff.indexOf('## 2 难度升级：一次同模型专家')
+  assert.notEqual(escalateStart, -1, 'handoff-and-escalation.md 必须有「## 2 难度升级：一次同模型专家」一节')
+  const escalate = handoff.slice(escalateStart)
   assert.ok(
     escalate.includes('references/long-horizon.md'),
-    '§12 难度升级一节必须明确与 references/long-horizon.md 的分工指向',
+    '难度升级一节必须明确与 references/long-horizon.md 的分工指向',
   )
 })
 
-test('lead-mode 正文写死裁决顺序（先按 §12 判级再判并行）并包含 §9.3 醒来动作', async () => {
+test('lead-mode 正文写死裁决顺序（先按 §10 判级再判并行）并包含 §8.3 醒来动作', async () => {
   const { body } = await readSkillBody()
 
-  const sixDims = sliceSection(body, '## 6 六维过一遍：派活方式由你判断', 'skills/lead-mode/SKILL.md')
-  assert.ok(sixDims.includes('先按 §12 判级'), '§6 六维表并行度一栏必须先按 §12 判级拦下枝节')
+  const sixDims = sliceSection(body, '## 6 六维过一遍：派活方式与复用', 'skills/lead-mode/SKILL.md')
+  assert.ok(sixDims.includes('先按 §10 判级'), '§6 六维表并行度一栏必须先按 §10 判级拦下枝节')
 
-  const parallel = sliceSection(body, '### 9.2 能并行的就一起派', 'skills/lead-mode/SKILL.md')
-  assert.ok(parallel.includes('先按 §12 判级'), '§9.2 必须写明「先按 §12 判级」')
-  assert.ok(parallel.includes('裁决顺序'), '§9.2 必须显式写死裁决顺序')
-  assert.ok(parallel.includes('不进并行队列'), '§9.2 必须写明枝节即使写作用域不重叠也不进并行队列')
-  assert.ok(parallel.includes('遗留清单'), '§9.2 必须写明枝节直接记入遗留清单')
+  const parallel = sliceSection(body, '### 8.2 能并行的就一起派', 'skills/lead-mode/SKILL.md')
+  assert.ok(parallel.includes('先按 §10 判级'), '§8.2 必须写明「先按 §10 判级」')
+  assert.ok(parallel.includes('裁决顺序'), '§8.2 必须显式写死裁决顺序')
+  assert.ok(parallel.includes('不进并行队列'), '§8.2 必须写明枝节即使写作用域不重叠也不进并行队列')
+  assert.ok(parallel.includes('遗留清单'), '§8.2 必须写明枝节直接记入遗留清单')
   const orderAt = parallel.indexOf('裁决顺序')
-  const rankAt = parallel.indexOf('先按 §12 判级', orderAt)
-  const parAt = parallel.indexOf('判并行', orderAt)
+  const rankAt = parallel.indexOf('先按 §10 判级', orderAt)
+  const parAt = parallel.indexOf('一次全部派完', orderAt)
   assert.ok(
     rankAt > orderAt && parAt > rankAt,
-    '§9.2 裁决顺序必须满足「先按 §12 判级」在「判并行」之前',
+    '§8.2 裁决顺序必须满足「先按 §10 判级」在并行派发之前',
   )
 
-  const wake = sliceSection(body, '### 9.3 醒来动作', 'skills/lead-mode/SKILL.md')
-  assert.ok(wake.includes('先核主目标'), '§9.3 醒来动作必须要求先核主目标')
-  assert.ok(wake.includes('枝节带偏'), '§9.3 醒来动作必须写明不被枝节带偏')
-  assert.ok(wake.includes('leftovers.md'), '§9.3 醒来动作必须写明枝节回报记入 leftovers.md')
-  assert.ok(wake.includes('不新派单'), '§9.3 醒来动作必须写明枝节回报不新派单')
+  const wake = sliceSection(body, '### 8.3 醒来动作', 'skills/lead-mode/SKILL.md')
+  assert.ok(wake.includes('先核主目标'), '§8.3 醒来动作必须要求先核主目标')
+  assert.ok(wake.includes('枝节带偏'), '§8.3 醒来动作必须写明不被枝节带偏')
+  assert.ok(wake.includes('leftovers.md'), '§8.3 醒来动作必须写明枝节回报记入 leftovers.md')
+  assert.ok(wake.includes('不新派单'), '§8.3 醒来动作必须写明枝节回报不新派单')
 })
 
 test('lead-mode 正文锁定判据追踪与支撑活硬约束（阻塞判据 + 停止线）', async () => {
@@ -1058,26 +1068,27 @@ test('lead-mode 正文锁定判据追踪与支撑活硬约束（阻塞判据 + �
     assert.ok(promptSec.includes(token), `§5.1 prompt 怎么写必须包含 ${token}`)
   }
 
-  const parallel = sliceSection(body, '### 9.2 能并行的就一起派', 'skills/lead-mode/SKILL.md')
-  assert.ok(parallel.includes('#k'), '§9.2 派单四要素必须包含服务判据 #k')
+  const parallel = sliceSection(body, '### 8.2 能并行的就一起派', 'skills/lead-mode/SKILL.md')
+  assert.ok(parallel.includes('#k'), '§8.2 派单四要素必须包含服务判据 #k')
 
-  const docsSec = sliceSection(body, '### 工作日志与交接文档放哪', 'skills/lead-mode/SKILL.md')
+  const handoffDoc = await readFile(resolve(repoRoot, 'skills/lead-mode/references/handoff-and-escalation.md'), 'utf8')
+  const docsSec = sliceSection(handoffDoc, '### 工作日志与交接文档放哪', 'skills/lead-mode/references/handoff-and-escalation.md')
   const worklogRow = docsSec.split('\n').find((line) => line.startsWith('| 工作日志 |'))
   const handoffRow = docsSec.split('\n').find((line) => line.startsWith('| 交接文档 |'))
-  assert.ok(worklogRow !== undefined, '§11 表格必须有工作日志一行')
-  assert.ok(handoffRow !== undefined, '§11 表格必须有交接文档一行')
+  assert.ok(worklogRow !== undefined, '交接参考表格必须有工作日志一行')
+  assert.ok(handoffRow !== undefined, '交接参考表格必须有交接文档一行')
   assert.ok(
     worklogRow.includes('服务的主目标判据') && worklogRow.includes('#k') && worklogRow.includes('停止线'),
-    '§11 工作日志骨架必须包含服务的主目标判据 #k 与停止线',
+    '工作日志骨架必须包含服务的主目标判据 #k 与停止线',
   )
   assert.ok(
     /服务.{0,6}判据/.test(handoffRow) && handoffRow.includes('#k') && handoffRow.includes('停止线'),
-    '§11 交接文档骨架必须包含服务判据 #k 与支撑停止线',
+    '交接文档骨架必须包含服务判据 #k 与支撑停止线',
   )
 
   const mainGoal = sliceSection(body, '### 主目标优先：枝节进遗留清单', 'skills/lead-mode/SKILL.md')
   for (const token of ['服务的主目标判据', '#k', '阻塞哪条主目标判据', '停止线', '解除阻塞即止']) {
-    assert.ok(mainGoal.includes(token), `§12 主目标优先一节必须包含 ${token}`)
+    assert.ok(mainGoal.includes(token), `§10 主目标优先一节必须包含 ${token}`)
   }
 })
 
@@ -1409,11 +1420,11 @@ test('member-models.md、long-horizon.md 与 SKILL.md 锁定模型能力规划�
   }
 
   const { body } = await readSkillBody()
-  const sixDims = sliceSection(body, '## 6 六维过一遍：派活方式由你判断', 'skills/lead-mode/SKILL.md')
+  const sixDims = sliceSection(body, '## 6 六维过一遍：派活方式与复用', 'skills/lead-mode/SKILL.md')
   assert.ok(sixDims.includes('references/model-roster.json'), '§6 六维表模型一行必须指向 references/model-roster.json')
 
-  const pickSec = sliceSection(body, '### 8.4 按成员挑模型', 'skills/lead-mode/SKILL.md')
-  assert.ok(pickSec.includes('references/model-roster.json'), '§8.4 必须指向 references/model-roster.json')
+  const pickSec = sliceSection(body, '### 7.4 按成员挑模型', 'skills/lead-mode/SKILL.md')
+  assert.ok(pickSec.includes('references/model-roster.json'), '§7.4 必须指向 references/model-roster.json')
 })
 
 test('references/long-horizon.md 锁定目标宪章 anchor.md、心跳重锚、防偏移与跨会话冷启动', async () => {
@@ -1454,13 +1465,13 @@ test('lead-mode 与 GLOSSARY.md 锁定控制面台账边界、接受纠正优先
     assert.ok(kickoff.includes(token), `§4 必须包含 ${token}`)
   }
 
-  const msgSec = sliceSection(body, '### 8.2 发消息、续聊、打断', 'skills/lead-mode/SKILL.md')
+  const msgSec = sliceSection(body, '### 7.2 发消息、续聊、打断', 'skills/lead-mode/SKILL.md')
   for (const token of ['maxDepth', 'SubagentDepthError']) {
-    assert.ok(msgSec.includes(token), `§8.2 必须包含 ${token}`)
+    assert.ok(msgSec.includes(token), `§7.2 必须包含 ${token}`)
   }
 
-  const wakeSec = sliceSection(body, '### 9.3 醒来动作', 'skills/lead-mode/SKILL.md')
-  assert.ok(wakeSec.includes('锚点脉冲头'), '§9.3 必须包含 锚点脉冲头')
+  const wakeSec = sliceSection(body, '### 8.3 醒来动作', 'skills/lead-mode/SKILL.md')
+  assert.ok(wakeSec.includes('锚点脉冲头'), '§8.3 必须包含 锚点脉冲头')
 
   const glossary = await readFile(resolve(repoRoot, 'GLOSSARY.md'), 'utf8')
   assert.ok(/^\*\*目标宪章（anchor）\*\*:/m.test(glossary), 'GLOSSARY.md 必须定义「目标宪章（anchor）」词条')
@@ -1485,9 +1496,9 @@ test('lead-mode、long-horizon.md 与 GLOSSARY.md 锁定长程自规划与非终
     assert.ok(kickoff.includes(token), `§4 必须包含 ${token}`)
   }
 
-  const wakeSec = sliceSection(body, '### 9.3 醒来动作', 'skills/lead-mode/SKILL.md')
+  const wakeSec = sliceSection(body, '### 8.3 醒来动作', 'skills/lead-mode/SKILL.md')
   for (const token of ['长程自闭环接力', '滚动重规划', '续派下一波', '禁止只向用户汇报']) {
-    assert.ok(wakeSec.includes(token), `§9.3 必须包含 ${token}`)
+    assert.ok(wakeSec.includes(token), `§8.3 必须包含 ${token}`)
   }
 
   const lhLabel = 'skills/lead-mode/references/long-horizon.md'
@@ -1541,10 +1552,10 @@ test('long-horizon.md、SKILL.md 与 GLOSSARY.md 锁定并行先返豁免、crea
   }
 
   const { body } = await readSkillBody()
-  const wakeSec = sliceSection(body, '### 9.3 醒来动作', 'skills/lead-mode/SKILL.md')
+  const wakeSec = sliceSection(body, '### 8.3 醒来动作', 'skills/lead-mode/SKILL.md')
   assert.ok(
     wakeSec.includes('running') && wakeSec.includes('0 个 `running` 成员'),
-    'SKILL.md §9.3 必须写明并行先返等待 running 成员的豁免边界',
+    'SKILL.md §8.3 必须写明并行先返等待 running 成员的豁免边界',
   )
 
   const glossary = await readFile(resolve(repoRoot, 'GLOSSARY.md'), 'utf8')
@@ -1565,9 +1576,9 @@ test('lead-mode、long-horizon.md 与 GLOSSARY.md 锁定决策前先陈述与锚
     assert.ok(kickoff.includes(token), `§4 必须包含 ${token}`)
   }
 
-  const wakeSec = sliceSection(body, '### 9.3 醒来动作', 'skills/lead-mode/SKILL.md')
+  const wakeSec = sliceSection(body, '### 8.3 醒来动作', 'skills/lead-mode/SKILL.md')
   for (const token of ['决策前先陈述', '1–3 句', '原地刷新 `anchor.md`', '不改 `anchor.md`']) {
-    assert.ok(wakeSec.includes(token), `§9.3 必须包含 ${token}`)
+    assert.ok(wakeSec.includes(token), `§8.3 必须包含 ${token}`)
   }
 
   const lhLabel = 'skills/lead-mode/references/long-horizon.md'
@@ -2066,4 +2077,26 @@ test('Lead 简单或已知提问可直接回答约束在常驻指令、SKILL 与
     glossary.includes('简单或当前已知的提问可直接回答'),
     'GLOSSARY.md 的 Lead 词条须包含简单或当前已知提问可直接回答口径',
   )
+})
+
+test('skills/ 体量护栏与 writing-for-agents-cn 硬门槛零命中', async () => {
+  const skillRaw = await readFile(resolve(repoRoot, 'skills/lead-mode/SKILL.md'), 'utf8')
+  const skillBytes = Buffer.byteLength(skillRaw, 'utf8')
+  assert.ok(
+    skillBytes < 36 * 1024,
+    `skills/lead-mode/SKILL.md 须保持单次完整可读（< 36KB），实测 ${skillBytes} bytes`,
+  )
+
+  const hardGateRe =
+    /不是.{0,20}而是|击穿|打穿|扛住|接住|拉齐|抓手|赋能|颗粒度|高负|微服|连池|闸门|夹具|核心洞察|关键设计|本质区别|值得注意的是|关键在于|综上所述|总而言之|进行[了]?(优化|分析|处理|调整)|的基础上|对于[^，。]{0,10}而言|被[^，。]{0,6}所/
+  const mdFiles = collectMarkdownFiles(resolve(repoRoot, 'skills'), 'skills')
+  for (const relPath of mdFiles) {
+    const content = await readFile(resolve(repoRoot, relPath), 'utf8')
+    const match = hardGateRe.exec(content)
+    assert.equal(
+      match,
+      null,
+      `${relPath} 命中 writing-for-agents-cn 硬门槛词：${match?.[0]}`,
+    )
+  }
 })
