@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.7
+
+收紧 Lead 提示词的派活默认倾向，明确「默认一律派成员、拿不准就派」，把直答收窄为仅限极简单提问的窄例外。
+
+- **常驻指令与工作法收紧**。`lib/index.js` 的 `LEAD_ROLE_SECTION`（476 字）将默认口径改为「除极简单可直接答的提问外，其余一律派成员（拿不准就派）」；`skills/lead-mode/SKILL.md` §1 将「默认一律派成员」重新置顶，把「极简单可直接回答的提问」降为窄例外（不读仓、不跑命令、不做进一步分析才可直答）。
+- **术语表与测试锁同步**。`GLOSSARY.md`、`test/preset.test.mjs` 与 `test/smoke.test.mjs` 同步锁定新边界；`package.json` 升至 `0.3.7`。
+
 ## 0.3.6
 
 按 `writing-for-agents-cn` 对整套 skill 做瘦身、去重与分层重构，将 `skills/lead-mode/SKILL.md` 从 554 行（~59KB）压至 346 行（~31KB），单次读取不再截断，同时保留全部规则与测试防线。
