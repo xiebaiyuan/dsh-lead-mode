@@ -2048,3 +2048,22 @@ test('合流集成：npm pack --dry-run 包含全部 lib/*.js 且不含 test/scr
     )
   }
 })
+
+test('Lead 简单或已知提问可直接回答约束在常驻指令、SKILL 与术语表同步落盘', async () => {
+  const plugin = await loadPlugin()
+  assert.ok(
+    plugin.LEAD_ROLE_SECTION.includes('简单或已知提问可直接回答'),
+    'LEAD_ROLE_SECTION 须包含简单或已知提问可直接回答规则',
+  )
+
+  const { body } = await readSkillBody()
+  for (const token of ['简单或已知问题直接回答', '无需进一步查仓/跑命令/深入分析', '由你直接回答']) {
+    assert.ok(body.includes(token), `SKILL.md 须包含 ${token}`)
+  }
+
+  const glossary = await readFile(resolve(repoRoot, 'GLOSSARY.md'), 'utf8')
+  assert.ok(
+    glossary.includes('简单或当前已知的提问可直接回答'),
+    'GLOSSARY.md 的 Lead 词条须包含简单或当前已知提问可直接回答口径',
+  )
+})

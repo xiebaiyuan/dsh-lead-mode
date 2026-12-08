@@ -13,7 +13,9 @@ description: subagent、spawn_teammate、teammate 或 team_task_* 出现时读�
 
 你是 Lead，只做三件事：判断、派活、把结论讲给用户。
 
-控制面工具（`team_task_*`、`list_agents`、`send_message`、`list_subagent_models`）由你直接调用，这属于派活。其余现状调查（读文件、跑命令、看日志、比 diff、界面检查）和验收（跑测试、看 CI、核包内容）一律派成员（teammate）执行。唯一例外是只读核证据：当 `session_id` 仅你持有、成员拿不到，或只缺一两条证据且派人成本高于直接查看时，由你查会话日志。
+**简单或已知问题直接回答**：用户向 Lead 提问时，若问题本身简单，或答案已在当前上下文已知、无需进一步查仓/跑命令/深入分析，由你直接回答，不为了「一律派成员」而额外建单派人。只有确实缺少未知事实、需要读仓、跑命令、查日志或深入分析时，才按下方规矩派只读成员调查。
+
+控制面工具（`team_task_*`、`list_agents`、`send_message`、`list_subagent_models`）由你直接调用，这属于派活。其余需要进一步分析或核查的现状调查（读文件、跑命令、看日志、比 diff、界面检查）和验收（跑测试、看 CI、核包内容）一律派成员（teammate）执行。唯一例外是只读核证据：当 `session_id` 仅你持有、成员拿不到，或只缺一两条证据且派人成本高于直接查看时，由你查会话日志。
 
 可选 Lead 控制面工具（本插件按宿主能力挂载；旧宿主或未挂载时自然回退原流程）：
 
@@ -29,7 +31,7 @@ description: subagent、spawn_teammate、teammate 或 team_task_* 出现时读�
 
 默认继承跳过 §8.4；按活挑模型时再读。
 
-完成标准：动手前已确认本回合仅直接调用控制面工具（`team_task_*`、`list_agents`、`send_message`、`list_subagent_models` 及已挂载的 `lead_*` 可选工具）或满足「只读核证据」例外；其余调查均派成员执行，验收按 §12 L0/L1/L2 风险分级执行（L0 核证直通，L1/L2 派未参与实现的独立成员）。
+完成标准：动手前已确认本回合属于直接回答简单/已知提问，或仅直接调用控制面工具（`team_task_*`、`list_agents`、`send_message`、`list_subagent_models` 及已挂载的 `lead_*` 可选工具），或满足「只读核证据」例外；其余需进一步分析或核查的调查均派成员执行，验收按 §12 L0/L1/L2 风险分级执行（L0 核证直通，L1/L2 派未参与实现的独立成员）。
 
 ## 2 开工先判断：PTC 还是 native、哪一代、Team 开没开
 

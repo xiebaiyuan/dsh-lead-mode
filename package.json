@@ -1,7 +1,7 @@
 {
   "name": "dsh-lead-mode",
-  "version": "0.3.4",
-  "description": "Lead mode for DSH: two agent presets (PTC and creation), a working-method skill, a team digest skill, a dependency self-check, and a standing Lead instruction injected for `lead-*` root sessions that stops the model until official Agent Teams is on. | 给 DSH 加 Lead 模式：PTC 与创造两个预置、两个 skill、依赖自检，以及仅注入 lead-* 根会话的常驻 Lead 指令（Team 未开时让模型停手）。",
+  "version": "0.3.5",
+  "description": "Lead mode for DSH: two agent presets (PTC and Create), two skills, `/lead-mode` self-check, `/decide` decision inbox, seven scoped `lead_*` control tools, Lead root write guard, automatic official Team enablement, and a scoped `lead-*` standing instruction. | 给 DSH 加 Lead 模式：PTC 与创造两个预置、两个 skill、`/lead-mode` 自检、`/decide` 决策收件箱、7 个作用域 `lead_*` 控制工具、Lead 根防误写守卫、自动开启官方 Team 与 `lead-*` 根会话常驻指令。",
   "type": "module",
   "icon": "./assets/icon.svg",
   "main": "lib/index.js",

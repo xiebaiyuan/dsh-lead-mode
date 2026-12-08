@@ -171,6 +171,7 @@ test('LEAD_ROLE_SECTION 只留短指针：判定 + 停手 + 派活规矩，不�
 
   assert.ok(prefix.includes('只做决策'), 'LEAD_ROLE_SECTION 要写明 Lead 只做决策')
   assert.ok(prefix.includes('不自己写代码'), 'LEAD_ROLE_SECTION 要写明 Lead 不自己写代码')
+  assert.ok(prefix.includes('简单或已知提问可直接回答'), 'LEAD_ROLE_SECTION 要写明简单或已知提问可直接回答')
 
   assert.ok(prefix.includes('判据要具体'), 'LEAD_ROLE_SECTION 要写明判据要具体')
   assert.ok(prefix.includes('不自己补位'), 'LEAD_ROLE_SECTION 要写明退回返工不自己补位')
