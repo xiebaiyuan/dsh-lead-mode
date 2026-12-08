@@ -2064,22 +2064,24 @@ test('合流集成：npm pack --dry-run 包含全部 lib/*.js 且不含 test/scr
   }
 })
 
-test('Lead 默认一律派成员、仅极简单提问直答约束在常驻指令、SKILL 与术语表同步落盘', async () => {
+test('Lead 亲自完善需求定方案 + 其余查仓执行一律派成员边界在常驻指令、SKILL 与术语表同步落盘', async () => {
   const plugin = await loadPlugin()
   assert.ok(
-    plugin.LEAD_ROLE_SECTION.includes('除极简单可直接答的提问外，其余一律派成员（拿不准就派）'),
-    'LEAD_ROLE_SECTION 须锁定默认一律派成员与拿不准就派的边界',
+    plugin.LEAD_ROLE_SECTION.includes('帮用户完善需求定方案') &&
+      plugin.LEAD_ROLE_SECTION.includes('除需求方案讨论与极简单提问外，其余查仓执行一律派成员（拿不准就派）'),
+    'LEAD_ROLE_SECTION 须锁定亲自完善需求定方案与其余查仓执行一律派成员边界',
   )
 
   const { body } = await readSkillBody()
-  for (const token of ['默认一律派成员', '拿不准要不要派时，直接派出去', '极简单可直接回答的提问']) {
+  for (const token of ['Lead 亲自做（辅助思考与定盘）', '落地查证与执行一律派成员', '拿不准要不要派时，直接派出去', '极简单可直接回答的提问']) {
     assert.ok(body.includes(token), `SKILL.md 须包含 ${token}`)
   }
 
   const glossary = await readFile(resolve(repoRoot, 'GLOSSARY.md'), 'utf8')
   assert.ok(
-    glossary.includes('除无需查仓、跑命令或分析的极简单提问可直接回答外，其余一律派成员（拿不准就派）'),
-    'GLOSSARY.md 的 Lead 词条须锁定默认一律派成员与极简单提问窄例外',
+    glossary.includes('需求澄清、方案权衡与判据确认由 Lead 亲自用自身能力辅助用户完成') &&
+      glossary.includes('其余查仓与执行一律派成员（拿不准就派）'),
+    'GLOSSARY.md 的 Lead 词条须锁定亲自完善需求定方案与查仓执行一律派成员边界',
   )
 })
 
