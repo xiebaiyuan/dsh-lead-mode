@@ -22,7 +22,7 @@ description: 会话出现 `subagent`、`spawn_teammate`、`team_task_*`，或需
 
 可选 Lead 控制面工具（按宿主能力挂载；旧宿主或未挂载时自然回退原流程）：
 
-- `lead_activity`：查看成员尾部工具调用与后台作业活动，排查疑似卡死，不靠 `list_agents` 盲猜。
+- `lead_activity`：仅在怀疑成员卡死或排障时查看其尾部工具调用与后台作业活动，不用于常规刷新状态或轮询进度。
 - `lead_job_kill`：精准终止成员名下卡死的后台作业，避免打断整个成员会话。
 - `lead_compact`：在成员空闲边界压缩其上下文，优先帮原成员续命（见 `references/handoff-and-escalation.md`）。
 - `lead_switch_model`：在成员回合边界安全切换该成员的模型与推理档。
@@ -149,7 +149,7 @@ dsh plugin --profile <你的 profile 名> add @deepseek-ai/dsh-experimental-agen
 
 ### 5.3 派完活就结束回合
 
-成员完成时你**会被唤醒**，不用等。**Lead 不调 `wait_agent`**，也不反复调用 `list_agents` 轮询（`list_agents` 只用于排查谁在跑、谁卡住）。
+子 agent / 成员完成时系统**会自动发消息唤醒你**，完全不用等、也不用刷状态。**Lead 严禁调 `wait_agent`**，也**严禁反复调用 `list_agents`、`lead_activity`、`team_task_list` 或定时器刷新成员状态**（这些工具只用于派单前查名额或明确怀疑卡死时排障，绝不用于追踪进度）。
 
 | 事件 | 唤醒空闲的你吗 | 带回什么 |
 |---|---|---|
@@ -157,11 +157,11 @@ dsh plugin --profile <你的 profile 名> add @deepseek-ai/dsh-experimental-agen
 | 成员主动 `send_message` 给你 | 会 | 那条消息 |
 | task 被 claim 或 complete | **不会** | 只唤醒正在 `wait_agent` 的调用方 |
 
-固定做法：**派完活就结束回合**，回复写清「派了谁、等什么」即止。判为可并行的任务（§8.2）**一次全部派完再结束回合**，不逐个派发等待；有先后依赖再用 `blocked_by` 或等前一块通知到达后再派。
+固定做法：**派完活立刻结束回合**，回复写清「派了谁、等什么」即止，把回合交出去等子 agent 完成消息自动触发。判为可并行的任务（§8.2）**一次全部派完再结束回合**，不逐个派发等待；有先后依赖再用 `blocked_by` 或等前一块通知到达后再派。
 
-禁用 `wait_agent` 的原因：它只等**你自己收件箱**的下一条输入，仅返回 `{ timedOut }`（无 `noProgress` 字段；老一代的 `noProgress` 也只是当前无成员在跑），等待纯属空转并消耗本轮上下文。task 变更既不唤醒成员也不投递消息，催动成员一律用 `send_message`。
+禁用 `wait_agent` 与状态轮询的原因：`wait_agent` 只等**你自己收件箱**的下一条输入，仅返回 `{ timedOut }`（无 `noProgress` 字段；老一代的 `noProgress` 也只是当前无成员在跑）；反复刷 `list_agents` / `lead_activity` / `team_task_list` 同样不会加速成员，纯属空转并消耗上下文。task 变更既不唤醒成员也不投递消息，催动成员一律用 `send_message`。
 
-完成标准：可并行任务已一次全派，回复写明「派了谁、等什么」并结束回合，未调 `wait_agent`、未轮询 `list_agents`。
+完成标准：可并行任务已一次全派，回复写明「派了谁、等什么」并立刻结束回合，未调 `wait_agent`，未刷 `list_agents` / `lead_activity` / `team_task_list` 轮询状态。
 
 ## 6 六维过一遍：派活方式与复用
 
@@ -259,7 +259,7 @@ Lead 与成员共享工作目录，改动立即可见，切块最小单位是文
 
 - `N == M` 且独立验收通过：写 `team-digest` 交付。
 - 命中止损或需人工拍板：停派并请示用户（`create_goal` 激活时用 `ask_user_question` 挂起）。
-- **否则（`N < M` 且未止损）**：立即在本回合完成滚动重规划（实质性调整原地刷新 `anchor.md`，常规推进不改 `anchor.md`），先陈述再**续派下一波**；若并行成员先返但场上仍有其他 `running` 成员在推进前置项，写明等待对象后结束回合不算断链；**禁止只向用户汇报阶段进度、在场上 0 个 `running` 成员状态下空手结束回合**。
+- **否则（`N < M` 且未止损）**：立即在本回合完成滚动重规划（实质性调整原地刷新 `anchor.md`，常规推进不改 `anchor.md`），先陈述再**续派下一波**；若并行成员先返但场上仍有其他 `running` 成员在推进前置项，写明等待对象后直接结束回合等其完成消息自动唤醒（不要 `wait_agent`，也不要反复刷 `list_agents` / `lead_activity`），不算断链；**禁止只向用户汇报阶段进度、在场上 0 个 `running` 成员状态下空手结束回合**。
 
 已挂载可选 `lead_*` 工具时：醒来先用 `lead_decision_list` 核对 `/decide` 批复（消化后 `lead_decision_clear`）；非阻塞 `NEEDS_CONTEXT` 可用 `lead_decision_post` 入箱；怀疑成员卡死先查 `lead_activity`，确属后台作业卡死用 `lead_job_kill`；回合边界换模型用 `lead_switch_model`。
 

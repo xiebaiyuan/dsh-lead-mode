@@ -177,7 +177,9 @@ test('LEAD_ROLE_SECTION 只留短指针：判定 + 停手 + 派活规矩，不�
   assert.ok(prefix.includes('不自己补位'), 'LEAD_ROLE_SECTION 要写明退回返工不自己补位')
 
   assert.ok(prefix.includes('派完活'), 'LEAD_ROLE_SECTION 要写明派完活就结束回合')
+  assert.ok(prefix.includes('自动发消息唤醒'), 'LEAD_ROLE_SECTION 要写明成员完成自动发消息唤醒')
   assert.ok(prefix.includes('不 `wait_agent`'), 'LEAD_ROLE_SECTION 要直接禁掉 wait_agent')
+  assert.ok(prefix.includes('不刷状态轮询'), 'LEAD_ROLE_SECTION 要明确禁止刷状态轮询')
   assert.ok(prefix.includes('send_message'), 'LEAD_ROLE_SECTION 要给出替代手段 send_message')
 
   assert.ok(prefix.includes('一次派完'), 'LEAD_ROLE_SECTION 要写明值得并行的活一次派完')

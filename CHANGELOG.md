@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.8
+
+强化 Lead「不等待、不刷状态」约束：子 agent / 成员完成后系统会自动发消息唤醒，派完活立即结束回合即可，不再调用 `wait_agent` 或反复刷新状态。
+
+- **常驻指令与工具描述防轮询**。`lib/index.js` 的 `LEAD_ROLE_SECTION`（469 字）明确「派完活立刻结束回合，成员完成自动发消息唤醒：不 `wait_agent`、不刷状态轮询」；`lib/observability.js` 在 `lead_activity` 工具描述中写死仅怀疑卡死或排障时按需调用，严禁用于常规刷新状态或轮询进度。
+- **工作法与测试锁同步**。`skills/lead-mode/SKILL.md` §1 / §5.3 / §8.3 明确禁止用 `list_agents`、`lead_activity`、`team_task_list` 或定时器刷新进度；`test/preset.test.mjs` 与 `test/smoke.test.mjs` 同步加锁；`package.json` 升至 `0.3.8`。
+
 ## 0.3.7
 
 收紧 Lead 提示词的派活默认倾向，明确「默认一律派成员、拿不准就派」，把直答收窄为仅限极简单提问的窄例外。

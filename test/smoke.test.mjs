@@ -502,8 +502,12 @@ test('skill 正文写明唤醒规则与不要轮询', async () => {
     'skill 必须写明派完活就结束回合，靠收工通知起下一轮',
   )
   assert.ok(
-    body.includes('不调 `wait_agent`') || body.includes('不 `wait_agent`'),
+    body.includes('不调 `wait_agent`') || body.includes('不 `wait_agent`') || body.includes('严禁调 `wait_agent`'),
     'skill 必须直接禁掉 wait_agent',
+  )
+  assert.ok(
+    body.includes('自动发消息唤醒') && body.includes('刷新成员状态'),
+    'skill 必须写明子 agent 完成会自动发消息唤醒，严禁反复刷新成员状态',
   )
   assert.ok(
     !/时用一次 `wait_agent`/.test(body),
