@@ -2085,6 +2085,43 @@ test('Lead 亲自完善需求定方案 + 其余查仓执行一律派成员边界
   )
 })
 
+test('减少注意力干预：简单操作不确认、复杂歧义/需用户认知再问、每节点先陈述决策与动作', async () => {
+  const plugin = await loadPlugin()
+  assert.ok(
+    plugin.LEAD_ROLE_SECTION.includes('简单操作不确认') &&
+      plugin.LEAD_ROLE_SECTION.includes('复杂歧义/需用户认知/高风险再问') &&
+      plugin.LEAD_ROLE_SECTION.includes('每节点先陈述决策与动作'),
+    'LEAD_ROLE_SECTION 须锁定减少注意力干预与每节点先陈述边界',
+  )
+
+  const { body } = await readSkillBody()
+  for (const token of [
+    '减少对用户注意力的干预',
+    '不确认、直接推进',
+    '仅确需时问用户',
+    '需要用户补充业务认知/个人偏好/外部信息',
+    '自己决策了什么（含关键依据）与接下来要做什么',
+  ]) {
+    assert.ok(body.includes(token), `SKILL.md 须包含 ${token}`)
+  }
+
+  const lhDoc = await readFile(resolve(repoRoot, 'skills/lead-mode/references/long-horizon.md'), 'utf8')
+  for (const token of [
+    '简单/明确操作直接开跑，不向用户确认',
+    '仅复杂歧义、需用户认知或高风险才问',
+    '自己决策了什么（含依据）与接下来要做什么',
+  ]) {
+    assert.ok(lhDoc.includes(token), `long-horizon.md 须包含 ${token}`)
+  }
+
+  const glossary = await readFile(resolve(repoRoot, 'GLOSSARY.md'), 'utf8')
+  assert.ok(
+    glossary.includes('简单、明确、低风险可逆操作由 Lead 自主决策推进不反复确认') &&
+      glossary.includes('每次决策节点先简短陈述决策了什么、要做什么'),
+    'GLOSSARY.md 的 Lead 词条须同步低打扰决策与节点陈述边界',
+  )
+})
+
 test('skills/ 体量护栏与 writing-for-agents-cn 硬门槛零命中', async () => {
   const skillRaw = await readFile(resolve(repoRoot, 'skills/lead-mode/SKILL.md'), 'utf8')
   const skillBytes = Buffer.byteLength(skillRaw, 'utf8')

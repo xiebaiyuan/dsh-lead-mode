@@ -173,6 +173,9 @@ test('LEAD_ROLE_SECTION 只留短指针：判定 + 停手 + 派活规矩，不�
   assert.ok(prefix.includes('不自己写代码'), 'LEAD_ROLE_SECTION 要写明 Lead 不自己写代码')
   assert.ok(prefix.includes('帮用户完善需求定方案'), 'LEAD_ROLE_SECTION 要写明 Lead 帮用户完善需求定方案')
   assert.ok(prefix.includes('除需求方案讨论与极简单提问外，其余查仓执行一律派成员（拿不准就派）'), 'LEAD_ROLE_SECTION 要锁定除需求方案讨论与极简单提问外一律派成员')
+  assert.ok(prefix.includes('简单操作不确认'), 'LEAD_ROLE_SECTION 要写明简单操作不确认')
+  assert.ok(prefix.includes('复杂歧义/需用户认知/高风险再问'), 'LEAD_ROLE_SECTION 要写明仅复杂歧义/需用户认知/高风险再问')
+  assert.ok(prefix.includes('每节点先陈述决策与动作'), 'LEAD_ROLE_SECTION 要写明每节点先陈述决策与动作')
 
   assert.ok(prefix.includes('判据要具体'), 'LEAD_ROLE_SECTION 要写明判据要具体')
   assert.ok(prefix.includes('不自己补位'), 'LEAD_ROLE_SECTION 要写明退回返工不自己补位')
