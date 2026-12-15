@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+跟进 DSH `0.3.0-rc.2`：在原有 `0.2.2-rc.5` 与 `0.2.3-alpha.3+` 两条宿主线之外增加第三条，`0.3.0` 上无需改任何预置行即可挂载。
+
+- **宿主范围扩到 0.3.0 线**。`engines.dsh` 与四条 `@deepseek-ai/dsh*` peer 范围由 `~0.2.2-rc.5 || ^0.2.3-alpha.3` 追加 `|| ^0.3.0-rc.2`（原范围语义是 `<0.3.0`，覆盖不到 `0.3.0-rc.2`；新段覆盖整个 `0.3.x` 线，实测版本为 `0.3.0-rc.2`）；`dshTarget` 同步为三段。
+- **预置 order 避让官方新增的 `chat` 预设**。`0.3.0` 官方 order 变成 `standard 1 / chat 2 / ptc 3 / minimal 4 / cordis 5`（`chat` 于 `0.3.0-alpha.1` 引入，其后三个各后移一位）。`lead-ptc` 由 `5` 改为 `6`、`lead-cordis` 由 `6` 改为 `7`，避免与官方 `cordis: 5` 撞号后按 `id.localeCompare` 被排到前面。
+- **预置行内容零改动**。`alpha.3 → rc.2` 官方 `ptc` / `cordis` 的 24 / 23 行 id、包名、persona、`maxBytes`、工具选项、`agentPreset` 全部未变；`tool-executor-ptc` 与 `tool-office` 的包在 `0.3.0` 已移除，现有 `!!js` 探测条件行在 rc.2 上自动置 `disabled`，既不 import 也不报错，双版本兼容机制因此原样保留（分界点实为 `0.2.3-alpha.2`，`0.2.3-alpha.3+` 表述同步修正）。
+- **测试 fixture 升到 0.3.0-rc.2**。`test/fixtures/{ptc,cordis}-preset.yml` 换成 rc.2 官方文件（仅 `order` 不同），`test/preset.test.mjs` 的 order 断言改为 `[6, 7]`，`test/smoke.test.mjs` 的 `engines` / `peerDependencies` / `dshTarget` 断言改为三段范围；`package.json` 升至 `0.4.0`。
+- **验证**。在 `0.3.0-rc.2` 宿主上以 `base + web-app + dsh-lead-mode` 组合启动：两个预置行均激活（无 `pending` / `delayed` 警告），`/lead-mode` 依赖检查、skill 注册、命令注册、工具守卫与提示段均无加载错误；89 条测试全绿。
+
 ## 0.3.10
 
 收紧 Lead 的确认粒度与节点陈述约束：简单操作自主决策直接推进、减少对用户注意力的干预，仅复杂歧义、需用户补充认知或不可逆高风险时才发问；每次决策节点先简短陈述「决策了什么、要做什么」。

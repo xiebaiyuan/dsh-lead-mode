@@ -2,7 +2,7 @@
 
 [← Back to README](../../README.md) · [中文](../usage.md)
 
-This guide covers installation paths, the three-step startup flow, details on all five plugin capabilities, peer dependencies, and why legacy host instructions pin `@0.2.2-rc.1`. For a short overview, see **Quick start** in [README.md](../../README.md); for design tradeoffs, see [design.md](design.md).
+This guide covers installation paths, the three-step startup flow, full details on every capability (presets, two skills, `/lead-mode`, `/decide`, seven scoped `lead_*` control tools, write guard, and standing prompt sections), peer dependencies, and why legacy host instructions pin `@0.2.2-rc.1`. For a short overview, see **Quick start** in [README.md](../../README.md); for design tradeoffs, see [design.md](design.md).
 
 ## Install the plugin
 
@@ -24,35 +24,38 @@ Restart DSH afterward so **Lead · PTC** and **Lead · 创造** (`Lead · Create
 
 ## Three-step workflow
 
-1. **Select a Lead preset**: Open a new session and choose **Lead · PTC** or **Lead · 创造**. The plugin then registers a standing Lead instruction (`system prompt` section at `order 610`), injected only for `lead-*` root sessions. Both presets keep the official English persona verbatim, so persona is not a difference.
+1. **Select a Lead preset**: Open a new session and choose **Lead · PTC** or **Lead · 创造**. Selecting either preset automatically enables official Team on that root session, registers the 466-character standing Lead instruction (`system prompt` section at `order 610`, `lead-*` root sessions only), and mounts the seven scoped `lead_*` control tools plus the Lead root write guard. Both presets keep the official English persona verbatim, so persona is not a difference.
 2. **Run `/lead-mode` to verify dependencies**: This command reports the Team runtime mount state and both preset registrations. If anything is missing, it prints either the session switch instruction (newer hosts) or the version-pinned install command (legacy hosts).
-3. **Start delegating**: When ready, the model splits tasks, assigns parallel members, awaits settlement notices, and delegates independent verification. When Team tools are off, it stops first and asks you to enable them.
+3. **Start delegating**: When ready, the model splits tasks, assigns parallel members, awaits settlement notices, and handles risk-tiered verification and wrap-up; non-blocking user tradeoffs go into the decision inbox (`/decide`), and when Team tools are off, the model stops first and asks you to enable them.
 
 ## Using skills without switching presets
 
 You do not have to switch presets to use the workflow. With the plugin installed, any session running `standard`, `ptc`, or a custom preset can invoke `/skill lead-mode` (or let the model auto-load it).
 
-The only difference is that non-Lead presets get no standing Lead instruction (it applies to `lead-*` root sessions only), so run `/lead-mode` once at the start if you want to verify Team readiness. `team-digest` works across any preset in the same way.
+The difference is that non-Lead presets neither auto-enable Team nor receive the standing Lead instruction, `lead_*` tools, `/decide` decision count context, or the Lead root write guard (those apply to `lead-*` root sessions only), so ensure the session Team switch is on and run `/lead-mode` once at the start. `team-digest` works across any preset in the same way.
 
-## Five provided capabilities
+## Provided capabilities
 
-All five components are purely additive and leave DSH core untouched (see [design.md](design.md)):
+All capabilities leave official `standard` / `ptc` / `cordis` presets untouched, and runtime controls stay strictly scoped to `lead-*` root sessions (see [design.md](design.md)):
 
 | Capability | Entry point | User action |
 |---|---|---|
-| Lead presets (two) | **Lead · PTC** / **Lead · 创造** in preset picker | Pick one for the session |
+| Lead presets (two) | **Lead · PTC** / **Lead · 创造** in preset picker | Pick one for the session (auto-enables Team) |
 | Lead method skill | `/skill lead-mode` (model-invocable) | Automatic or manual |
 | Team digest skill | `/skill team-digest` (before final wrap-up) | Automatic on multi-member/multi-round work |
 | Dependency check | `/lead-mode` | Run when dependencies look off |
-| Standing Lead instruction | `system prompt` section at `order 610` (`lead-*` roots only) | Automatic |
+| Decision inbox command | `/decide` (paired with `lead_decision_*`) | View or resolve pending decisions asynchronously |
+| Seven scoped `lead_*` tools | Mounted onto `lead-*` root `agent.ctx.tools` | Automatic; degrades cleanly if services are missing |
+| Lead root write guard | Global `tools.guard` filtered by `isLeadRoot` | Automatic; allows `.scratch/` ledgers only |
+| Standing instruction & decision count | `lead-mode:role` (`order 610`) & `lead-mode:decisions` (`order 90`) | Automatic |
 
 ### 1. Lead presets (`lead-ptc` and `lead-cordis`)
 
-Lead changes workflow discipline rather than tool availability, so each preset copies an official baseline row for row, keeping only two necessary changes:
+Lead changes workflow discipline rather than tool availability, so each preset copies an official baseline row for row, keeping only necessary changes:
 
 | Preset | Plugin rows | Official baseline | Difference |
 |---|---|---|---|
-| `lead-ptc` | 24 | `ptc` (field by field) | `skill-filesystem` drops `customSkillDirs`; `tool-subagent` sets `agentPreset: ptc` |
+| `lead-ptc` | 26 (24 baseline + 2 dual-version conditional rows) | `ptc` (field by field) | `skill-filesystem` drops `customSkillDirs`; `tool-subagent` sets `agentPreset: ptc`; `tool-registry-ptc`/`tool-executor-ptc` and `tool-document`/`tool-office` select via `!!js` conditionals |
 | `lead-cordis` | 23 | `cordis` / Create (field by field) | `skill-filesystem` drops `customSkillDirs`; `tool-subagent` sets `agentPreset: cordis` |
 
 The persona is identical to the official English baseline, so it is not a difference. The `tool-plugin-manager` row and `excludedSkills` (`lead-cordis` only) exist in the official presets too and are likewise not differences.
@@ -66,33 +69,33 @@ Both presets omit `customSkillDirs` because the official `!!js` expression resol
 
 | Rule | Execution behavior |
 |---|---|
-| Decide, delegate, report only | Lead touches control-plane tools (`list_subagent_models`, `list_agents`, `team_task_*`, `send_message`) and assigns all code, file, log, CI, and package work to members. Halts when Team is off rather than falling back to `subagent` |
-| Independent verification | Tests, diff checks, CI, and package audits go to a member who wrote none of the changes (or a fresh read-only member if only the implementer ran) |
+| Decide, delegate, report only | Lead touches control-plane tools (`list_subagent_models`, `list_agents`, `team_task_*`, `send_message`, and the seven scoped `lead_*` tools) and assigns all code, file, log, CI, and package work to members. Halts when Team is off rather than falling back to `subagent` |
+| Risk-tiered acceptance | L0 (pure docs or low-risk small edits with green deterministic commands) passes directly after Lead verifies evidence; L1 (medium edits with automated tests) uses a Tier 3 read-only diff/anti-weakening check; L2 (complex/high-risk changes) goes to an independent member who wrote none of the changes (or a fresh read-only member if only the implementer ran) |
 | High bar, no self-patching on rework | Require runnable commands, numbers, or `path:line` evidence; reject unverified claims. After two failed rejections, swap the member, narrow scope without lowering criteria, or ask the user |
 | Select models from `list_subagent_models` | Always pick valid `provider/model` pairs (plus reasoning effort) from tool output; never invent IDs. Single-entry output means members inherit the Lead's route |
 
-**Prerequisite for per-member model selection**: Host **Settings → Subagent → Model selection** is off by default. While off, explicit `provider/model` arguments are rejected and all members inherit the Lead's model and reasoning effort rather than auto-selecting a cheaper model. To enable per-task routing, turn on **Allow Agent to choose models for subagents**, check allowed models in **Models selectable by Agent**, and **start a new session** (existing sessions lock their allowlist at session creation and reject newly enabled models with `child LLM route "…" is not allowed for this Session`).
+**Prerequisite for per-member model selection**: Host **Settings → Subagent → Model selection** is off by default. While off, configured `defaultModel` (if set) takes precedence over inheriting the Lead's model and reasoning effort rather than auto-selecting a cheaper model. To enable per-task routing, turn on **Allow Agent to choose models for subagents** and check allowed models in **Models selectable by Agent**: on `0.2.3+`, edits take effect live on the next delegation (older sessions lock their allowlist at session creation and require a new session, otherwise throwing `child LLM route "…" is not allowed for this Session`).
 
 ### 2. Lead method skill (`lead-mode`)
 
-`skills/lead-mode/SKILL.md` (522 lines) is auto-discovered from disk and registers without binding to a preset:
+`skills/lead-mode/SKILL.md` (552 lines) is auto-discovered from disk and registers without binding to a preset:
 
-- **Session detection & self-planning kickoff**: Detect PTC vs. native and legacy vs. subagent Team generation; stop if Team is off; scout first with a read-only member when repo facts are missing to build a wave roadmap and primary criteria `#1..#M` (confirm once when ambiguous or start Wave 1 directly when authorized or approved via `exit_plan_mode`), align a <=10-line change contract first on high-risk tasks, and write an immutable <=30-line goal charter `.scratch/<effort>/anchor.md` (with Non-Goals) for multi-round tasks, prioritizing user corrections via `v1 -> v2` versioning.
-- **Priority triage & parallel dispatch (`§12` & `§9.2`)**: Classify work into **primary**, **supporting** (with explicit blocking criteria and stop line), and **side** items before checking parallelism. Side items and deprioritized slow checks skip the parallel queue and go straight to `.scratch/<effort>/leftovers.md` (requiring pasteable commands, paths, or reproducible `target + entry point + criterion` walkthrough steps).
-- **Task board & self-loop wakes**: Manage `team_task_*` (`list/get/claim/complete`), emit the one-line anchor pulse header and check primary criteria progress first on every wake (`§9.3`), never spawn new work from side reports, rolling-replan remaining waves and dispatch the next wave without yielding empty-handed while `N < M` and no stop-loss gate triggers, and keep nested subagent delegation within host `maxDepth` and shared budgets.
-- **Verification & escalation**: Require implementers to self-verify green before handoff; run independent verification in one full pass with verbatim 4-part defect bundles strictly within existing criteria and direct regressions while auditing diffs against `anchor.md` against silent criteria weakening; triage rework into four tiers with regression locks and run incremental re-verification for narrow fixes (outside the full-run cap), stopping once all `#1..#M` pass; apply a controlled one-time same-model plan-only specialist only when three strict conditions hold.
-- **Context handoff & long-horizon guardrails**: Covers compaction detection, 4-step escalation ladder, `anchor` / `worklog` / `handoff` file rules, and multi-round control (every-3-round/phase-change heartbeat re-anchoring, supporting-task bloat circuit breaker, 5-round checkpoint report, authorized `create_goal` guard, and cross-session cold start).
+- **Session detection & self-planning kickoff**: Detect PTC vs. native and legacy vs. subagent Team generation; stop if Team is off; scout first with a read-only member when repo facts are missing to build a wave roadmap and primary criteria `#1..#M` (compatible with `exit_plan_mode`), align a <=10-line change contract first on high-risk tasks, and write a goal charter `.scratch/<effort>/anchor.md` (<=30 lines, with Non-Goals) for multi-round tasks, prioritizing user corrections via `v1 -> v2` versioning; state decision intent in 1–3 sentences right after the pulse header before every dispatch.
+- **Priority triage & ROI-gated parallelism (`§12` & `§9.2`)**: Classify work into **primary**, **supporting** (with explicit blocking criteria and stop line), and **side** items before checking parallelism (`no dependency + disjoint write scope + parallel ROI > overhead`). Side items and deprioritized slow checks skip the parallel queue and go straight to `.scratch/<effort>/leftovers.md` (requiring pasteable commands, paths, or reproducible `target + entry point + criterion` walkthrough steps).
+- **Task board, member reuse & self-loop wakes**: Reuse policy distinguishes `fresh` / `amend-same` / `pool` (with an explicit identity-switch declaration at the top of `subagent_fork` prompts); manage `team_task_*` (`list/get/claim/complete`), emit the one-line anchor pulse header and check primary criteria progress first on every wake (`§9.3`), never spawn new work from side reports, rolling-replan remaining waves and dispatch the next wave without yielding empty-handed while `N < M` and no stop-loss gate triggers, and keep nested subagent delegation within host `maxDepth` and shared budgets.
+- **4-state receipts, review triage & L0/L1/L2 verification**: Require implementers to self-verify green before handoff and close with a 4-state tag (`DONE` / `DONE_WITH_CONCERNS` / `BLOCKED` / `NEEDS_CONTEXT`), forbidding unilateral load-bearing product/architecture decisions and treating reports as unverified claims until checked; triage review comments (including same-model specialists) item by item with `Accept / Reject + reason`; run L0/L1/L2 verification (independent runs capped at 1/round and default max 2/long-horizon combined, total rework rounds capped at 2/effort, default pass presumption with explicit blocking-defect whitelist, narrow hotfixes passing directly with green repro + regression lock, plus evidence-freshness and semantic-over-proxy rules); apply a controlled one-time same-model plan-only specialist only when three strict conditions hold.
+- **Context handoff & long-horizon guardrails**: Covers compaction detection, 4-step escalation ladder, `anchor` / `worklog` / `handoff` file rules (including the 3-tier `anchor.md` update boundary), and multi-round control (every-3-round/phase-change heartbeat re-anchoring, supporting-task bloat circuit breaker, 5-round checkpoint report, authorized `create_goal` guard, Prompt Prefix Cache discipline, and cross-session cold start).
 
 Five reference guides and one standalone model capability config under `skills/lead-mode/references/` load only when needed (resolved via `resourceBase: { kind: 'directory', path }` so the host renders `Base directory for this skill: …`):
 
 | Reference | Load when | Focus |
 |---|---|---|
-| `ptc-calls.md` | Running inside `lead-ptc` | `run_code` call patterns and concurrency-safe `Promise.all` reads |
+| `ptc-calls.md` | Running inside `lead-ptc` | `run_code` (`scoped-repl`) call patterns and concurrency-safe `Promise.all` reads |
 | `old-gen.md` | Host exposes `spawn_teammate` | Legacy `spawn_teammate` args, member statuses, and limits |
-| `member-models.md` | Picking per-member models | 3-tier role routing, cross-channel fuzzy matching, heterogeneous verification, fallback rules, and stall escalation/step-down |
-| `model-roster.json` | Mapping model lists or updating preferred versions | Standalone maintainable capability roster (Opus / Gemini Carbon·Neon / highest GPT `sol`·`astra`, DeepSeek `4.1flash` / Gemini `h*`, lightweight tier) and fallback rules |
+| `member-models.md` | Picking per-member models | 5-role 3-tier routing, cross-channel fuzzy matching, heterogeneous verification, fallback rules, and stall escalation/step-down |
+| `model-roster.json` | Mapping model lists or updating preferred versions | Standalone maintainable capability roster (Opus / Gemini Carbon·Neon / highest GPT `sol`·`astra`, DeepSeek `4.1flash` / Gemini `h*`, MiniMax M4 across Tier 1 planning/aesthetics & Tier 2 execution, lightweight tier) and fallback rules |
 | `tool-signatures.md` | Before writing tool calls | Parameter differences across both Agent Teams generations |
-| `long-horizon.md` | Multi-round or cross-module work (`>= 2` rounds) | Scout-first self-planning & wave roadmaps (with `exit_plan_mode` sync), kickoff model roster, `anchor.md` goal charter (<=30 lines, Non-Goals, `v1->v2` versioning), per-wake anchor pulse header, `N/M` criteria ledger, `todo_write`/`create_goal` boundaries, tiered acceptance (default max 2 full runs; narrow incremental checks excluded) with drift audit, stronger-model `fresh` takeover after 2 stagnant rounds or supporting-task bloat with step-down after breakthrough, 5-round checkpoint, every-3-round/phase heartbeat re-anchoring, 5-step non-terminal self-loop & authorized `create_goal` host guard, and cross-session cold start |
+| `long-horizon.md` | Multi-round or cross-module work (`>= 2` rounds) | Scout-first self-planning & wave roadmaps (with `exit_plan_mode` sync), kickoff model roster, `anchor.md` goal charter (<=30 lines, 3-tier update boundaries), per-wake anchor pulse header & intent statement, `N/M` criteria ledger & Prefix Cache rules, L0/L1/L2 acceptance (max 2 combined runs) with drift audit, stronger-model `fresh` takeover after 2 stagnant rounds or supporting-task bloat with step-down after breakthrough, 5-round checkpoint, heartbeat re-anchoring, 5-step self-loop & authorized `create_goal` guard, and cross-session cold start |
 
 **Two runtime facts verified from DSH source**:
 
@@ -126,15 +129,34 @@ Section 1 opens with `主目标：达成/部分达成/未达成（N/M）` (falli
 
 Returns `success` when all dependencies are ready, or `error` with actionable instructions.
 
-### 5. Standing Lead instruction
+### 5. Standing Lead instruction, write guard & scoped control plane
 
-Selecting a Lead preset makes the plugin register a 475-character instruction via `ctx.systemPrompt.section` (`name: lead-mode:role`, `order: 610`, i.e. ten slots after the host's `TEAM_POLICY`). It is injected only for `lead-*` root sessions; `subagent`/`subagent_fork` descendants receive `TEAMMATE_CLOSING_SECTION` (121 characters) instead, and official presets get nothing. When official Team is off, the instruction tells the model to stop and point at `/lead-mode`.
+When a Lead preset is active, the plugin enables the following runtime guardrails and control tools strictly for `lead-*` root sessions (zero output and zero interception on official presets):
+
+1. **Standing Lead instruction (`lead-mode:role`, `order: 610`)**: 466 characters injected only into `lead-*` root sessions, instructing the model to halt and point at `/lead-mode` when Team is off. `subagent`/`subagent_fork` descendants receive the 199-character `TEAMMATE_CLOSING_SECTION` instead (allowing direct file edits and specifying the 4-state, 4-section closing template).
+2. **Lead root write guard (`lib/guard.js`)**: Installed globally via `ctx.tools.guard` and filtered at execution time by `isLeadRoot` (subagents and official presets pass through untouched). For `lead-*` roots, `write`, `edit`, `str_replace_editor`, `apply_patch`, and static Node fs writes inside PTC `run_code` (comment-stripped, up to 3 hops of simple bindings) are confined strictly inside `<cwd>/.scratch/`, while `bash` / `pwsh` remain unblocked for read-only verification.
+3. **Seven subtree-scoped `lead_*` tools (mounted onto `rootAgent.ctx.tools`)**:
+
+| Tool | Parameters & behavior | Boundaries & fallback |
+|---|---|---|
+| `lead_activity` | `agent`, `limit?` (default 20, max 50), `outcome?` (`all` \| `error`) | Reverse memory scan of `session.eventAt` (up to 400 raw events, zero disk IO) for online members; bounded tail reads via `sessionPersistence` for cold members; subtree-scoped |
+| `lead_job_kill` | `job_id`, `agent?`, `reason?` | Verifies job ownership in the Lead's subtree via `jobs.get(jobId, ownerSessionId)` before `jobs.kill(...)`, rejecting cross-tree or blind kills |
+| `lead_compact` | `agent`, `reason?` | Compacts idle members immediately (`compaction.compactNow`, falling back to `/compact` on isolated presets); queues running or offline members for idle boundaries |
+| `lead_switch_model` | `agent`, `provider`, `model`, `reasoning_effort?` | Inspects `agents.turnBoundaryOf`; holds mid-turn or offline switches in `pendingRoutes` until the next turn boundary to prevent `reasoning_content` replay errors |
+| `lead_decision_post` | `title`, `options`, `kind?`, `allow_custom?`, `reference?` | Returns `D1`, `D2`, … immediately without blocking the current turn |
+| `lead_decision_list` | `status?` (`pending` \| `answered` \| `cleared` \| `all`) | Lists pending items and user answers |
+| `lead_decision_clear` | `id`, `reason?` | Marks resolved or obsolete items as `cleared` |
+
+4. **`/decide` command & decision context (`lead-mode:decisions`, `order: 90`)**:
+   - `/decide` lists all pending items; `/decide D1 1` or `/decide 1 <custom text>` records the answer and delivers a receipt back to the Lead via `agent.inject` (when running) or `agent.followup` (when idle).
+   - Stored atomically per root session at `<cwd>/.scratch/.decisions/<sha256(rootSessionId)>.json` (temp file + `renameSync`, capped at 200 items/session).
+   - `lead-mode:decisions` returns `''` when pending count is 0 or outside `lead-*` roots to preserve Prompt Prefix Cache.
 
 Separately, a startup warning and `/lead-mode` address the user:
 
 | Channel | Audience | When shown |
 |---|---|---|
-| Standing Lead instruction (`order 610`) | Model | Automatically on `lead-ptc` / `lead-cordis`, `lead-*` root sessions only |
+| Standing Lead instruction (`order 610`) & decision count (`order 90`) | Model | Automatically on `lead-ptc` / `lead-cordis`, `lead-*` root sessions only |
 | Startup warning & `/lead-mode` | User | When the `skills` / `commands` / `agentTeams` services are missing, or on demand |
 
 On legacy hosts, the model halts instead of using `subagent` as a teammate replacement; on newer hosts where teammates use `subagent`, missing `team_task_*` still triggers a halt so the user turns on the Team collaboration switch.
@@ -146,14 +168,14 @@ This plugin bundles none of the following packages; they are provided by DSH (or
 | Package | Requirement | Provider | Impact if missing |
 |---|---|---|---|
 | `@deepseek-ai/dsh-experimental-agent-team-profile` | `0.2.2-rc.1` | User-installed on legacy hosts only | Legacy delegation unavailable; `/lead-mode` errors + startup warn |
-| `@deepseek-ai/dsh` | `^0.2.3-alpha.3` | Host | Install blocked |
+| `@deepseek-ai/dsh` | `~0.2.2-rc.5 \|\| ^0.2.3-alpha.3 \|\| ^0.3.0-rc.2` | Host | Install blocked |
 | `@deepseek-ai/cordis` | `^4.0.5 \|\| ^4.2.0-alpha.2` | Host | Install blocked |
 | `@deepseek-ai/schemastery` | `^3.18.5 \|\| ^3.20.0-alpha.2` | Host | Install blocked |
-| `@deepseek-ai/dsh-agent-preset-registry` | `^0.2.3-alpha.3` | Host | Presets inactive; `/lead-mode` reports unknown |
-| `@deepseek-ai/dsh-skill` | `^0.2.3-alpha.3` | Host | Skills skipped; startup warn |
-| `@deepseek-ai/dsh-commands` | `^0.2.3-alpha.3` | Host | `/lead-mode` skipped; startup warn |
+| `@deepseek-ai/dsh-agent-preset-registry` | `~0.2.2-rc.5 \|\| ^0.2.3-alpha.3 \|\| ^0.3.0-rc.2` | Host | Presets inactive; `/lead-mode` reports unknown |
+| `@deepseek-ai/dsh-skill` | `~0.2.2-rc.5 \|\| ^0.2.3-alpha.3 \|\| ^0.3.0-rc.2` | Host | Skills skipped; startup warn |
+| `@deepseek-ai/dsh-commands` | `~0.2.2-rc.5 \|\| ^0.2.3-alpha.3 \|\| ^0.3.0-rc.2` | Host | Commands skipped; startup warn |
 
-`package.json` sets `dshTarget` to `0.2.3-alpha.3` for the newer host line and `engines.node` to `>=24.22.3`. On newer hosts, `@deepseek-ai/dsh-experimental-agent-team-profile` is retired (`RETIRED_BUNDLES`) and must not be installed.
+`package.json` sets `dshTarget` to `0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.2` and `engines.node` to `>=24.9.0`. On newer hosts, `@deepseek-ai/dsh-experimental-agent-team-profile` is retired (`RETIRED_BUNDLES`) and must not be installed.
 
 ## Why legacy install hints pin `@0.2.2-rc.1`
 
@@ -167,6 +189,6 @@ This plugin bundles none of the following packages; they are provided by DSH (or
 
 Omitting the version pulls `latest` (`0.1.5-alpha.2`), which silently installs via preflight yet fails to mount on 0.2.2 hosts (verified with `npm view @deepseek-ai/dsh-experimental-agent-team-profile version` returning `0.1.5-alpha.2`).
 
-Therefore, all legacy instructions in `/lead-mode`, startup warnings, and `SKILL.md` pin `@0.2.2-rc.1` (matching the legacy `next` tag, whereas `package.json` `dshTarget: 0.2.3-alpha.3` targets the newer host baseline). The standing Lead instruction (475 characters) omits the command text to stay concise.
+Therefore, all legacy instructions in `/lead-mode`, startup warnings, and `SKILL.md` pin `@0.2.2-rc.1` (matching the legacy `next` tag, whereas `package.json` `dshTarget: 0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.2` covers the multi-host newer baseline). The standing Lead instruction (466 characters) omits the command text to stay concise.
 
 See [agent-teams.md](agent-teams.md) for the side-by-side generation matrix and parallelism rules.

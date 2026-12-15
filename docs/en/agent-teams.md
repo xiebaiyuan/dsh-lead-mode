@@ -6,7 +6,7 @@ Lead mode delegates through the official DSH Agent Teams runtime rather than bun
 
 ## Side-by-side comparison
 
-The legacy generation ended with `0.2.2-rc.1`; the newer generation ships with base/web bundles, starting at `rc.3` of the `0.2.2` line and current on `0.2.3-alpha.3`. This boundary describes the runtime API only, independent of the host range this plugin requires: 0.3.0 accepts `^0.2.3-alpha.3` hosts exclusively.
+The legacy generation ended with `0.2.2-rc.1`; the newer generation ships with base/web bundles, starting at `rc.3` of the `0.2.2` line and covering both `0.2.2-rc.5` and `0.2.3-alpha.3+`. This boundary describes the runtime API only; `dsh-lead-mode` `0.4.0` supports `~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2`.
 
 | Dimension | Legacy (`<= 0.2.2-rc.1`) | New (`rc.3` of the `0.2.2` line onward, plus `0.2.3` alpha) |
 |---|---|---|
@@ -44,9 +44,19 @@ dsh plugin --profile <your profile> add @deepseek-ai/dsh-experimental-agent-team
 
 `0.2.2-rc.1` is the final released legacy line; replace the pin to match `dsh --version`. **Always include the version pin**—omitting it installs `0.1.5-alpha.2` (`latest`), which fails to mount on `0.2.2` hosts. Restart DSH and verify with `/lead-mode`. See [usage.md](usage.md) for the dist-tag details.
 
-## Enabling newer hosts: session switch
+## Enabling newer hosts: automatic on Lead presets, or session switch
 
-Do not run the install command above on newer hosts (any host where the newer generation is present, e.g. `0.2.3-alpha.3`), where Team plugins ship in the base/web composition. Open **Models & Reasoning Level** inside your session and turn on **Agent team collaboration** (or **Use agent team**). This setting is per-session, not per-profile.
+Do not run the install command above on newer hosts (`~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2`), where Team plugins ship in the base/web composition.
+
+Selecting `lead-ptc` or `lead-cordis` automatically enables official Team on that root session via `ctx.agentTeams.setEnabled(agent, true)`. If you use `/skill lead-mode` in a non-Lead preset or turned the switch off manually, open **Models & Reasoning Level** inside your session and turn on **Agent team collaboration** (or **Use agent team**). This setting is per-session, not per-profile.
+
+## Complementing Team primitives with optional `lead_*` tools
+
+On newer hosts, the plugin mounts seven subtree-scoped control tools onto `lead-*` root sessions (`agent.ctx.tools`) to cover runtime blind spots without altering official Team primitives (older hosts or sessions missing backing services skip them gracefully):
+
+- `lead_activity` / `lead_job_kill`: inspects recent key or error events within the calling Lead's subtree (zero-disk-IO reverse scan for online members, bounded tail-window reads for cold members) and verifies job ownership before terminating a stuck background job.
+- `lead_compact` / `lead_switch_model`: queues active compaction for idle boundaries and holds mid-turn model switches until the next turn boundary to prevent cross-model `reasoning_content` replay failures.
+- `lead_decision_post` / `lead_decision_list` / `lead_decision_clear` (paired with `/decide`): records non-blocking decisions without halting parallel tracks and delivers user answers back via `inject` / `followup`.
 
 ## Calling Team tools under PTC
 
@@ -63,18 +73,19 @@ Do not run the install command above on newer hosts (any host where the newer ge
 
 ## Which tasks can run in parallel
 
-Parallel dispatch is the default, subject to strict ordering: first triage every item under [skills/lead-mode/SKILL.md](../../skills/lead-mode/SKILL.md) `§12` so **only primary tasks and blocking supporting tasks** enter the parallel queue. Side items skip the queue even when their write scopes do not overlap, going straight into `.scratch/<effort>/leftovers.md`.
+Parallel dispatch targets shorter wall-clock time and follows strict ordering: first triage every item under [skills/lead-mode/SKILL.md](../../skills/lead-mode/SKILL.md) `§12` so **only primary tasks and blocking supporting tasks** enter the parallel queue. Side items skip the queue even when their write scopes do not overlap, going straight into `.scratch/<effort>/leftovers.md`.
 
-Queued items should all launch in one batch whenever both rules hold:
+Queued items launch together in one batch whenever all three rules hold:
 
 1. **No output dependency**: Task B does not read Task A's output (if changing A's findings invalidates B, chain them serially).
 2. **Disjoint write scopes**: Partition ownership by file or directory—never schedule concurrent edits to the same file or mutable shared state.
+3. **Parallel ROI exceeds overhead**: Merge tiny chunks, over-split read-only checks, or open-ended exploration into one member instead of spawning multiple teammates.
 
 | Parallel-friendly pattern | How to split | Example |
 |---|---|---|
 | Read-only investigation | Partition by angle or subsystem | One inspects `skills/`, one checks `docs/`, one checks upstream behavior |
 | Inventory & audits | Partition by directory or dimension | One audits terminology, one verifies test coverage |
-| Independent verification | Verify each module as soon as it lands | Run tests and `git diff --stat docs/` while code edits continue elsewhere |
+| Risk-tiered verification | L0 passes via Lead check; L1 uses read-only diff review; L2 runs independently per chunk | Verify completed docs right away while code edits continue elsewhere |
 | Disjoint implementation | Separate files, modules, or skills | One edits `docs/`, one edits `skills/`, one updates `test/` |
 
 Three hard non-parallel cases:

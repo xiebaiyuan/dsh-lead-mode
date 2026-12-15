@@ -1737,12 +1737,12 @@ test('systemPrompt.section(lead-mode:role) 仅在 lead-* 预设下生效，并�
   assert.equal(erroredLineageText, plugin.TEAMMATE_CLOSING_SECTION, '血缘查询抛错时保守降级为成员契约')
 })
 
-test('package.json、locale 与 icon 元数据满足双版本（0.2.2-rc.5 || 0.2.3-alpha.3）契约', async () => {
+test('package.json、locale 与 icon 元数据满足三版本（0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.2）契约', async () => {
   const pkg = JSON.parse(await readFile(resolve(repoRoot, 'package.json'), 'utf8'))
-  assert.match(pkg.version, /^0\.3\.\d+$/)
-  assert.equal(pkg.engines?.dsh, '~0.2.2-rc.5 || ^0.2.3-alpha.3')
+  assert.match(pkg.version, /^0\.\d+\.\d+$/)
+  assert.equal(pkg.engines?.dsh, '~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2')
   assert.equal(pkg.engines?.node, '>=24.9.0')
-  assert.equal(pkg.dshTarget, '0.2.2-rc.5 || 0.2.3-alpha.3')
+  assert.equal(pkg.dshTarget, '0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.2')
   for (const peer of [
     '@deepseek-ai/dsh',
     '@deepseek-ai/dsh-agent-preset-registry',
@@ -1751,8 +1751,8 @@ test('package.json、locale 与 icon 元数据满足双版本（0.2.2-rc.5 || 0.
   ]) {
     assert.equal(
       pkg.peerDependencies?.[peer],
-      '~0.2.2-rc.5 || ^0.2.3-alpha.3',
-      `peerDependencies.${peer} 必须声明双版本范围`,
+      '~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2',
+      `peerDependencies.${peer} 必须声明三版本范围`,
     )
   }
   assert.equal(pkg.exports?.['./locale/*.json'], './locale/*.json')

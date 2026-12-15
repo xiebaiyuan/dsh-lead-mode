@@ -2,7 +2,7 @@
 
 [← 返回 README](../README.zh-CN.md) · [English](en/usage.md)
 
-本篇覆盖从安装到日常使用的完整细节：两条安装路径、三步上手、五项能力细则、官方依赖包清单，以及老一代宿主安装命令必须钉死版本号的原因。如果想快速了解，看 README 里的「快速上手」即可；如果想了解设计取舍，见 [design.md](design.md)。
+本篇覆盖从安装到日常使用的完整细节：两条安装路径、三步上手、完整能力清单（预置、两个 skill、`/lead-mode`、`/decide`、7 个作用域 `lead_*` 工具、写守卫与常驻指令）、官方依赖包清单，以及老一代宿主安装命令必须钉死版本号的原因。如果想快速了解，看 README 里的「快速上手」即可；如果想了解设计取舍，见 [design.md](design.md)。
 
 ## 安装插件
 
@@ -24,35 +24,38 @@ dsh plugin --profile <你的 profile 名> add https://github.com/xiebaiyuan/dsh-
 
 ## 三步上手
 
-1. **切换 Lead 预置**：在新会话预置列表里选择「Lead · PTC」或「Lead · 创造」。切换后，插件按宿主服务包名注册一段常驻 Lead 指令（`system prompt` 第 `order 610` 段），只对 `lead-*` 根会话注入。两个预置的 persona 与官方英文基线逐字相同，不是差异项。
+1. **切换 Lead 预置**：在新会话预置列表里选择「Lead · PTC」或「Lead · 创造」。切换后，插件会自动为该根会话开启官方 Team，按宿主服务注册 466 字的常驻 Lead 指令（`system prompt` 第 `order 610` 段，只对 `lead-*` 根会话注入），并挂载 7 个作用域 `lead_*` 控制工具与 Lead 根防误写守卫。两个预置的 persona 与官方英文基线逐字相同，不是差异项。
 2. **输入 `/lead-mode` 检查依赖**：该命令不派活，只诊断当前会话的 Team 运行时与两个预置注册状态；若缺组件，按当前宿主代际给出会话开关提示或老宿主装包命令。
-3. **开始派活**：依赖齐备后，模型会自动拆解任务、并行派给成员、等通知验收并收尾；若 Team 工具未挂载，模型第一句话就会停手并提示开启。
+3. **开始派活**：依赖齐备后，模型会自动拆解任务、并行派给成员、等通知验收并收尾；需要用户拍板的非阻塞取舍会写入待决策收件箱（可用 `/decide` 异步查看与批复）；若 Team 工具未挂载，模型第一句话就会停手并提示开启。
 
 ## 只用 skill，不切换预置
 
 不换预置也能用这套方法。只要插件已安装，在 `standard`、`ptc` 或自定义预置的会话里输入 `/skill lead-mode` 即可加载工作法（模型认为需要时也会自己调用）。
 
-区别在于系统不会注入那段常驻 Lead 指令（它只对 `lead-*` 根会话生效），因此首次使用建议先敲一次 `/lead-mode` 确认 Team 运行时状态。`team-digest` 同理，不绑定预置，任意会话收尾前均可按触发条件使用。
+区别在于非 Lead 预置既不自动开启 Team，也不会注入常驻指令、`lead_*` 工具、`/decide` 计数上下文或 Lead 根写守卫（它们只对 `lead-*` 根会话生效），因此首次使用建议先确认会话 Team 开关已开并敲一次 `/lead-mode`。`team-digest` 同理，不绑定预置，任意会话收尾前均可按触发条件使用。
 
-## 提供的五项能力
+## 提供的能力清单
 
-所有能力均为只增不改，不侵入 DSH 本体（详见 [design.md](design.md)）：
+所有能力都不修改官方 `standard` / `ptc` / `cordis` 预置，运行时控制面严格限定在 `lead-*` 根会话（详见 [design.md](design.md)）：
 
 | 能力 | 入口 | 你需要做什么 |
 |---|---|---|
-| Lead 预置（两个） | 预置下拉「Lead · PTC」或「Lead · 创造」 | 选择一个切换 |
+| Lead 预置（两个） | 预置下拉「Lead · PTC」或「Lead · 创造」 | 选择一个切换（自动开 Team） |
 | Lead 工作法 skill | `/skill lead-mode`（模型可自动加载） | 不用管 |
 | 团队汇总 skill | `/skill team-digest`（收尾前按条件加载） | 不用管 |
 | 依赖自检命令 | `/lead-mode` | 怀疑缺依赖时运行 |
-| 常驻 Lead 指令 | `system prompt` 第 `order 610` 段（仅 `lead-*` 根会话） | 自动生效 |
+| 待决策收件箱命令 | `/decide`（配合 `lead_decision_*`） | 异步查看或批复待决策项 |
+| 7 个作用域 `lead_*` 工具 | 仅挂载到 `lead-*` 根会话的 `agent.ctx.tools` | 自动挂载，缺服务时回退 |
+| Lead 根防误写守卫 | 全局 `tools.guard`（按 `isLeadRoot` 过滤） | 自动生效，只放行 `.scratch/` 台账 |
+| 常驻 Lead 指令与待决提示 | `lead-mode:role`（`order 610`）与 `lead-mode:decisions`（`order 90`） | 自动生效 |
 
 ### 一、Lead 预置（两个）
 
-Lead 不改变工具能力，因此两个预置逐字段镜像对应的官方预置，只留两处必要改动：
+Lead 不改变工具能力，因此两个预置逐字段镜像对应的官方预置，只留必要改动：
 
 | 预置 | 插件行数 | 基线 | 差异 |
 |---|---|---|---|
-| `lead-ptc` | 24 | 官方 `ptc` 逐字段复制 | `skill-filesystem` 去掉 `customSkillDirs`；`tool-subagent` 加 `agentPreset: ptc` |
+| `lead-ptc` | 26（24 基线 + 2 双版本条件行） | 官方 `ptc` 逐字段复制 | `skill-filesystem` 去掉 `customSkillDirs`；`tool-subagent` 加 `agentPreset: ptc`；`tool-registry-ptc`/`tool-executor-ptc` 与 `tool-document`/`tool-office` 用 `!!js` 条件行自动二选一 |
 | `lead-cordis` | 23 | 官方 `cordis`（创造）逐字段复制 | `skill-filesystem` 去掉 `customSkillDirs`；`tool-subagent` 加 `agentPreset: cordis` |
 
 persona 与官方英文基线逐字相同，不是差异项。`tool-plugin-manager` 行与 `excludedSkills`（仅 `lead-cordis`）在官方预置里本来就有，同样不算差异。
@@ -66,33 +69,33 @@ persona 与官方英文基线逐字相同，不是差异项。`tool-plugin-manag
 
 | 边界 | 落地方式 |
 |---|---|
-| 只判断、派活、讲结论 | 控制面（`list_subagent_models`、`list_agents`、`team_task_*`、`send_message`）由 Lead 自调；代码、文件、日志、CI、包检查等业务面一律派给成员。缺 Team 即停手，不用 `subagent` 冒充团队成员 |
-| 验收派独立成员 | 测试、diff 核对、CI 与包内容检查交给未参与实现的独立成员带回命令与输出；若本轮只有实现者本人，则另派一个只读成员复跑，不退回 Lead 自己跑 |
+| 只判断、派活、讲结论 | 控制面（`list_subagent_models`、`list_agents`、`team_task_*`、`send_message` 与 7 个作用域 `lead_*` 工具）由 Lead 自调；代码、文件、日志、CI、包检查等业务面一律派给成员。缺 Team 即停手，不用 `subagent` 冒充团队成员 |
+| 验收按风险分级 | 纯文档或低风险小改动且确定性命令全绿（L0）由 Lead 核证直通；中等改动（L1）派 Tier 3 轻模型只读核 diff 与防改标；高风险或复杂改动（L2）派未参与实现的独立成员带回命令与输出；若本轮只有实现者本人，则另派一个只读成员复跑，不退回 Lead 自己跑 |
 | 标准定高，返工不自己补位 | 判据写成可执行命令、精确数字或 `路径:行号`；只说「已通过」不算证据。同一件事退回两次仍不通过，就换人、砍掉做不到的部分（判据不降）或停下来问用户 |
 | 从可选清单挑成员模型 | 派活前先调 `list_subagent_models`，从返回清单成对挑选 `provider/model`（可带推理档），禁止编造 id；清单只有一条说明未授权其他模型，别强行指定 |
 
-**关于按成员挑模型的前提**：宿主「设置 → 子智能体 → 模型选择」默认关闭。关闭状态下，显式传别的 `provider/model` 会直接报错，所有成员继承 Lead 当前的模型与推理档，不会自动挑更便宜的模型。如需分模型派活，请先打开「允许 Agent 为子智能体选择模型」并勾选允许列表，再**新开会话**生效（老会话会在创建时锁定模型授权清单，继续用老会话可能报 `child LLM route "…" is not allowed for this Session`）。
+**关于按成员挑模型的前提**：宿主「设置 → 子智能体 → 模型选择」默认关闭。关闭状态下，若全局配置了 `defaultModel` 则优先走 `defaultModel`，否则所有成员继承 Lead 当前的模型与推理档，不会自动挑更便宜的模型。如需分模型派活，请打开「允许 Agent 为子智能体选择模型」并勾选允许列表：在 `0.2.3+` 上修改设置后下一条派单实时生效（旧版本会话则在创建时锁定授权清单，需要新开会话，否则可能报 `child LLM route "…" is not allowed for this Session`）。
 
 ### 二、Lead 工作法 skill（`lead-mode`）
 
-`skills/lead-mode/SKILL.md`（522 行）随包扫描注册，不绑定预置，覆盖整套 Lead 运转流程：
+`skills/lead-mode/SKILL.md`（552 行）随包扫描注册，不绑定预置，覆盖整套 Lead 运转流程：
 
-- **开工判型与自规划对齐**：先区分 PTC 还是 native、判断老一代还是新一代 Team、没开就停手；长程或信息不足任务先派只读探路再由 Lead 自主产出波次路线图与主目标 `#1..#M` 判据（按确认粒度一次对齐或放权后直接开跑，兼容 `plan-mode` 的 `exit_plan_mode`），高风险任务先对齐 ≤10 行改动契约，长程任务落盘不可变目标宪章 `.scratch/<effort>/anchor.md`（≤30 行，含 Non-Goals），变更目标时接受纠正优先并升级版本（`v1 → v2`）。
-- **分级拆活与并行派单（§12 & §9.2）**：先按主目标、支撑（必须写明阻塞判据与停止线）、枝节分级，再按文件写作用域判并行；枝节和降级耗时验收不进并行队列，直接记入 `.scratch/<effort>/leftovers.md`（降级查法需为可粘贴命令、路径或「对象 + 入口 + 判据」走查步骤）。
-- **消息驱动与自闭环接力**：熟练运用 `team_task_*` `list/get/claim/complete`，醒来首行先打锚点脉冲头并核主目标进度（§9.3），不因枝节回报新派单；未达 `M/M` 且未止损时就地滚动重规划并续派下一波不断链，不空手停下请示「要不要继续」；成员向下再拆受宿主 `maxDepth` 与共享预算约束。
-- **独立验收与止损**：实现者带绿自验交卷后触发独立验收；独立验收一次扫全、原文附四件套缺陷包，只核既有判据与直接回归并对照 `anchor.md` 防改标；返工按四类分流并带防回退锁，窄范围返工走增量复验（不占全量预算），判据全过即停；极端场景可按严格三条件与五限制触发一次同模型方案专家。
-- **上下文交接与多轮控制**：涵盖压缩检测、交接四步、`anchor` / `worklog` / `handoff` 规范，以及多轮长程控制（每 3 轮或阶段切换心跳重锚、反支撑膨胀熔断、5 轮中期战报、授权后 `create_goal` 宿主兜底与跨会话冷启动）。
+- **开工判型与自规划对齐**：先区分 PTC 还是 native、判断老一代还是新一代 Team、没开就停手；长程或信息不足任务先派只读探路再由 Lead 自主产出波次路线图与主目标 `#1..#M` 判据（兼容 `plan-mode` 的 `exit_plan_mode`），高风险任务先对齐 ≤10 行改动契约，长程任务落盘目标宪章 `.scratch/<effort>/anchor.md`（≤30 行，含 Non-Goals），变更目标时接受纠正优先并升级版本（`v1 → v2`）；每次决策或派单前紧跟锚点脉冲头用 1–3 句陈述意图、依据与下一步动作。
+- **分级拆活与按收益并行（§12 & §9.2）**：先按主目标、支撑（必须写明阻塞判据与停止线）、枝节分级，再按「无产出依赖 + 写作用域不重叠 + 并行收益大于开销」派活；枝节和降级耗时验收不进并行队列，直接记入 `.scratch/<effort>/leftovers.md`（降级查法需为可粘贴命令、路径或「对象 + 入口 + 判据」走查步骤）。
+- **消息驱动、成员复用与自闭环接力**：复用政策明确为 `fresh` / `amend-same` / `pool`（`subagent_fork` 开头写身份切换声明）；熟练运用 `team_task_*` `list/get/claim/complete`，醒来首行先打锚点脉冲头并核主目标进度（§9.3），不因枝节回报新派单；未达 `M/M` 且未止损时就地滚动重规划并续派下一波不断链，不空手停下请示「要不要继续」；成员向下再拆受宿主 `maxDepth` 与共享预算约束。
+- **4 态回执、评审甄别与 L0/L1/L2 分级验收**：要求成员收尾带 4 态标签（`DONE` / `DONE_WITH_CONCERNS` / `BLOCKED` / `NEEDS_CONTEXT`），严禁成员私自拍板承重产品或架构决策，回报一律视为待核验主张；评审意见（含同模型专家）按 `Accept / Reject + 理由` 逐条甄别；验收按 L0/L1/L2 分级执行，独立验收（全量与增量合计）单轮最多 1 次、长程默认最多 2 次、整个 effort 因验收打回的返工总计最多 2 轮，默认按通过推定且仅命中阻塞白名单才允许打回，窄范围热修带绿证直通；遵循证据新鲜度按边界变更判定与语义验收高于代理信号；极端场景可按严格三条件与五限制触发一次同模型方案专家。
+- **上下文交接与多轮控制**：涵盖压缩检测、交接四步、`anchor` / `worklog` / `handoff` 规范（含 `anchor.md` 三档更新边界），以及多轮长程控制（每 3 轮或阶段切换心跳重锚、反支撑膨胀熔断、5 轮中期战报、授权后 `create_goal` 宿主兜底、Prompt Prefix Cache 保护与跨会话冷启动）。
 
 主文件之外配备五份按需参考指南与一份独立模型能力配置（位于 `skills/lead-mode/references/`，通过注册时传入的 `resourceBase: { kind: 'directory', path }` 基准目录解析，不占常驻上下文）：
 
 | 参考文件 | 何时按需读取 | 核心内容 |
 |---|---|---|
-| `ptc-calls.md` | 处于 `lead-ptc` 会话 | PTC 下 `run_code` 调用形状与安全并发读 |
+| `ptc-calls.md` | 处于 `lead-ptc` 会话 | PTC 下 `run_code`（`scoped-repl`）调用形状与安全并发读 |
 | `old-gen.md` | 宿主仍有 `spawn_teammate` | 老一代建成员参数、状态值与上限说明 |
-| `member-models.md` | 需按任务挑成员模型 | 角色三档路由、跨渠道模糊匹配、异构验收、缺档回退与停滞升级/回落联动 |
-| `model-roster.json` | 需按角色归档清单或调整主力版本 | 独立可维护的模型能力参考表（Opus / Gemini Carbon·Neon / GPT `sol`·`astra` 最大版、DeepSeek `4.1flash` / Gemini `h*`、轻档）与回退策略 |
+| `member-models.md` | 需按任务挑成员模型 | 五角色三档路由、跨渠道模糊匹配、异构验收、缺档回退与停滞升级/回落联动 |
+| `model-roster.json` | 需按角色归档清单或调整主力版本 | 独立可维护的模型能力参考表（Opus / Gemini Carbon·Neon / GPT `sol`·`astra` 最大版、DeepSeek `4.1flash` / Gemini `h*`、MiniMax M4 跨 Tier 1 方案审美与 Tier 2 执行、轻档）与回退策略 |
 | `tool-signatures.md` | 编写派活调用前 | 两代工具名与参数对照表 |
-| `long-horizon.md` | 预计 ≥2 轮派单或跨模块长程任务 | 先探路自规划与波次路线图（含 `exit_plan_mode` 协同）、开局模型编队、一屏目标宪章 `anchor.md`（≤30 行、Non-Goals 与 `v1→v2` 版本化）、每轮锚点脉冲头、`N/M` 进度账与 `todo_write`/`create_goal` 边界、分层验收（全量默认最多 2 次，窄范围增量复验不占预算）与防静默改标、连续 2 轮无增长/反支撑膨胀切更强模型（如 Opus）`fresh` 跑 1 轮破局并回落、5 轮中期战报、每 3 轮/阶段切换心跳重锚、5 步非终局不断链自闭环与 `create_goal` 宿主兜底、跨会话冷启动 |
+| `long-horizon.md` | 预计 ≥2 轮派单或跨模块长程任务 | 先探路自规划与波次路线图（含 `exit_plan_mode` 协同）、开局模型编队、一屏目标宪章 `anchor.md`（≤30 行、三档更新边界）、每轮锚点脉冲头与决策意图陈述、`N/M` 进度账与 Prefix Cache 保护、L0/L1/L2 分层验收（合计默认最多 2 次）与防静默改标、连续 2 轮无增长/反支撑膨胀切更强模型 `fresh` 跑 1 轮并回落、5 轮中期战报、心跳重锚、5 步自闭环与 `create_goal` 宿主兜底、跨会话冷启动 |
 
 **读宿主源码确认的两条关键行为**：
 
@@ -126,15 +129,34 @@ persona 与官方英文基线逐字相同，不是差异项。`tool-plugin-manag
 
 依赖齐全返回 success，缺失任一项返回 error，不静默跳过。
 
-### 五、常驻 Lead 指令
+### 五、常驻 Lead 指令、写守卫与作用域控制面
 
-切换 Lead 预置后，插件通过 `ctx.systemPrompt.section` 注册一段 475 字常驻指令（`name: lead-mode:role`，`order: 610`，即宿主 `TEAM_POLICY` 段之后第 10 位）。它只对 `lead-*` 根会话注入；对 `subagent`/`subagent_fork` 后代改注入 `TEAMMATE_CLOSING_SECTION`（121 字）；对官方预置零输出。Team 未开时，这段指令要求模型停手并指向 `/lead-mode`。
+切换 Lead 预置后，插件只在 `lead-*` 根会话上激活以下运行时保护与控制工具（官方预置零输出、零拦截）：
+
+1. **常驻 Lead 指令（`lead-mode:role`，`order: 610`）**：466 字，只注入 `lead-*` 根会话，Team 未开时要求模型停手并指向 `/lead-mode`；`subagent`/`subagent_fork` 后代改注入 199 字 `TEAMMATE_CLOSING_SECTION`（允许直接改代码并约定 4 态四块收尾）。
+2. **Lead 根防误写守卫（`lib/guard.js`）**：在插件级 `ctx.tools.guard` 安装，执行时按 `isLeadRoot` 过滤（子代理与官方预置直接放行）。`lead-*` 根会话调用 `write`、`edit`、`str_replace_editor`、`apply_patch` 时只允许写入 `<cwd>/.scratch/`；PTC `run_code` 会先剥离 JS 注释再静态检查 Node 写盘 API，目标越界或动态路径无法验证时拦截；`bash` / `pwsh` 刻意不拦截，保留 Lead 的只读核证能力。
+3. **7 个作用域 `lead_*` 工具（挂载到 `rootAgent.ctx.tools`）**：
+
+| 工具 | 参数与核心行为 | 边界与退化 |
+|---|---|---|
+| `lead_activity` | `agent`、`limit?`（默认 20，最大 50）、`outcome?`（`all` \| `error`） | 在线成员内存倒扫 `session.eventAt`（最多 400 事件，零磁盘 IO），离线走 `sessionPersistence` 有限尾窗；只查当前子树 |
+| `lead_job_kill` | `job_id`、`agent?`、`reason?` | 先经 `jobs.get(jobId, ownerSessionId)` 核实作业归属当前子树成员再终止，拒绝跨树与盲杀 |
+| `lead_compact` | `agent`、`reason?` | 成员 `idle` 时立即压缩（优先 `compaction.compactNow`，隔离预置回退 `/compact`）；运行中或离线排入空闲延迟队列 |
+| `lead_switch_model` | `agent`、`provider`、`model`、`reasoning_effort?` | 通过 `agents.turnBoundaryOf` 检查回合边界；回合中途或离线请求暂存到下一回合边界生效，避免跨模型重放 `reasoning_content` 报错 |
+| `lead_decision_post` | `title`、`options`、`kind?`、`allow_custom?`、`reference?` | 立即返回 `D1`、`D2`…，不阻断当前回合 |
+| `lead_decision_list` | `status?`（`pending` \| `answered` \| `cleared` \| `all`） | 查看待决项或已拍板结果 |
+| `lead_decision_clear` | `id`、`reason?` | 消化后把对应项标为 `cleared` |
+
+4. **`/decide` 命令与待决上下文（`lead-mode:decisions`，`order: 90`）**：
+   - 无参数输入 `/decide` 列出所有待决项；输入 `/decide D1 1` 或 `/decide 1 自定义回答` 拍板后，按会话状态通过 `agent.inject`（运行中）或 `agent.followup`（空闲）投递回执唤醒 Lead。
+   - 按根会话原子落盘到 `<cwd>/.scratch/.decisions/<sha256(rootSessionId)>.json`（临时文件 + `renameSync`，单会话上限 200 条）。
+   - `lead-mode:decisions` 在待决条数为 0 或非 Lead 根时返回空串，保护 Prompt Prefix Cache。
 
 另有启动 warning 与 `/lead-mode` 命令面向用户：
 
 | 通道 | 读者 | 触发时机 |
 |---|---|---|
-| 常驻 Lead 指令（`order 610`） | 模型 | 切到 `lead-ptc` 或 `lead-cordis` 时自动进入 system prompt，仅 `lead-*` 根会话 |
+| 常驻 Lead 指令（`order 610`）与待决计数（`order 90`） | 模型 | 切到 `lead-ptc` 或 `lead-cordis` 时自动进入 system prompt，仅 `lead-*` 根会话 |
 | 启动 warning 与 `/lead-mode` | 用户 | 检测到 `skills`/`commands`/`agentTeams` 服务缺失或手动执行自检命令时 |
 
 在老一代宿主上，模型遇到缺 Team 工具会立即停下，不拿 `subagent` 顶替团队成员；新一代宿主的成员本来就是通过 `subagent` 建立的，但仍以 `team_task_*` 是否存在判断是否已开启团队协作开关。
@@ -146,14 +168,14 @@ persona 与官方英文基线逐字相同，不是差异项。`tool-plugin-manag
 | 包名 | 版本要求 | 提供方 | 缺失影响 |
 |---|---|---|---|
 | `@deepseek-ai/dsh-experimental-agent-team-profile` | `0.2.2-rc.1` | 仅老一代宿主需用户安装 | 老宿主无法派活，`/lead-mode` 报 error 并启动 warning |
-| `@deepseek-ai/dsh` | `^0.2.3-alpha.3` | 宿主 | 无法安装插件 |
+| `@deepseek-ai/dsh` | `~0.2.2-rc.5 \|\| ^0.2.3-alpha.3 \|\| ^0.3.0-rc.2` | 宿主 | 无法安装插件 |
 | `@deepseek-ai/cordis` | `^4.0.5 \|\| ^4.2.0-alpha.2` | 宿主 | 无法安装插件 |
 | `@deepseek-ai/schemastery` | `^3.18.5 \|\| ^3.20.0-alpha.2` | 宿主 | 无法安装插件 |
-| `@deepseek-ai/dsh-agent-preset-registry` | `^0.2.3-alpha.3` | 宿主 | 预置不生效，`/lead-mode` 报「查不到」 |
-| `@deepseek-ai/dsh-skill` | `^0.2.3-alpha.3` | 宿主 | skill 无法注册，启动 warning |
-| `@deepseek-ai/dsh-commands` | `^0.2.3-alpha.3` | 宿主 | `/lead-mode` 无法注册，启动 warning |
+| `@deepseek-ai/dsh-agent-preset-registry` | `~0.2.2-rc.5 \|\| ^0.2.3-alpha.3 \|\| ^0.3.0-rc.2` | 宿主 | 预置不生效，`/lead-mode` 报「查不到」 |
+| `@deepseek-ai/dsh-skill` | `~0.2.2-rc.5 \|\| ^0.2.3-alpha.3 \|\| ^0.3.0-rc.2` | 宿主 | skill 无法注册，启动 warning |
+| `@deepseek-ai/dsh-commands` | `~0.2.2-rc.5 \|\| ^0.2.3-alpha.3 \|\| ^0.3.0-rc.2` | 宿主 | 命令无法注册，启动 warning |
 
-`package.json` 中的 `dshTarget` 为 `0.2.3-alpha.3`（对应新一代宿主基线），`engines.node` 为 `>=24.22.3`。第一行的 `@deepseek-ai/dsh-experimental-agent-team-profile` 在新一代宿主已移入 `RETIRED_BUNDLES`，切勿在新宿主安装。
+`package.json` 中的 `dshTarget` 为 `0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.2`，`engines.node` 为 `>=24.9.0`。第一行的 `@deepseek-ai/dsh-experimental-agent-team-profile` 在新一代宿主已移入 `RETIRED_BUNDLES`，切勿在新宿主安装。
 
 ## 为什么老一代安装命令要带 `@0.2.2-rc.1`
 
@@ -167,6 +189,6 @@ persona 与官方英文基线逐字相同，不是差异项。`tool-plugin-manag
 
 不带版本号安装会解析 `latest`（`0.1.5-alpha.2`），与 0.2.2 宿主完全不匹配，装完也无法挂载 Team 工具（2026-10-26 实测 `npm view @deepseek-ai/dsh-experimental-agent-team-profile version` 仍返回 `0.1.5-alpha.2`）。
 
-因此本插件的所有老宿主指引（`/lead-mode` 输出、启动 warning、`SKILL.md`）都显式钉死 `@0.2.2-rc.1`，对应老一代最后发布线的 `next` 标签（而 `package.json` 的 `dshTarget: 0.2.3-alpha.3` 则用于约束新一代宿主最低兼容版本）；常驻 Lead 指令（475 字）故意不塞长命令，以节省每轮常驻上下文。
+因此本插件的所有老宿主指引（`/lead-mode` 输出、启动 warning、`SKILL.md`）都显式钉死 `@0.2.2-rc.1`，对应老一代最后发布线的 `next` 标签（而 `package.json` 的 `dshTarget: 0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.2` 则对应新一代多宿主兼容区间）；常驻 Lead 指令（466 字）故意不塞长命令，以节省每轮常驻上下文。
 
 两代具体参数与并行规则见 [agent-teams.md](agent-teams.md)。
