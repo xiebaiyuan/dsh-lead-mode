@@ -7,9 +7,9 @@
 给 DeepSeek Harness（DSH）加上 Lead 工作法：模型只做判断、拆活、派活与讲结论，查证、写代码与独立验收交给成员。工具官方给，方法这里补。
 
 [![npm 版本](https://img.shields.io/npm/v/dsh-lead-mode?color=4D6BFE)](https://www.npmjs.com/package/dsh-lead-mode)
-[![dsh 版本](https://img.shields.io/badge/dsh-~0.2.2--rc.5%20%7C%7C%20%5E0.2.3--alpha.3-4D6BFE)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/package.json)
+[![dsh 版本](https://img.shields.io/badge/dsh-~0.2.2--rc.5%20%7C%7C%20%5E0.2.3--alpha.3%20%7C%7C%20%5E0.3.0--rc.2-4D6BFE)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/package.json)
 [![许可](https://img.shields.io/badge/license-MIT-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/LICENSE)
-[![测试](https://img.shields.io/badge/tests-86%20passing-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
+[![测试](https://img.shields.io/badge/tests-90%20passing-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
 [![下载量](https://img.shields.io/npm/dm/dsh-lead-mode)](https://www.npmjs.com/package/dsh-lead-mode)
 [![CI](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml/badge.svg)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
 
@@ -21,7 +21,7 @@
 
 ## 这是什么
 
-DSH（DeepSeek Harness）的 Lead 工作法插件。当前版本 `0.4.0`，要求宿主 `~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2` 与 Node.js `>= 24.9.0`，MIT 许可。
+DSH（DeepSeek Harness）的 Lead 工作法插件。当前版本 `0.5.0`，要求宿主 `~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2` 与 Node.js `>= 24.9.0`，实测至 `0.3.0-rc.5`，MIT 许可。
 
 官方 Agent Teams 运行时只提供派活原语：老一代有 `spawn_teammate`、`send_message`、`team_task_*`；新一代用 `subagent` 建成员，保留 `send_message` 与 `team_task_*`，并由运行时自动投递收工通知，不需要 `wait_agent` 轮询。至于什么时候拆活、文件怎么隔离、怎么等齐、怎么独立验收、卡住何时止损，运行时不管。
 
@@ -79,10 +79,10 @@ Lead 只换工作法、不改能力面，因此两个预置各自镜像一个官
 
 | 预置 | 插件行数 | 官方基线 | 差异 |
 |---|---|---|---|
-| `lead-ptc` | 26（24 基线 + 2 双版本条件行） | 官方 `ptc`（`0.3.0-rc.2`） | `skill-filesystem` 去掉 `customSkillDirs`；`tool-subagent` 设 `agentPreset: ptc`；`tool-registry-ptc`/`tool-executor-ptc` 与 `tool-document`/`tool-office` 用 `!!js` 条件行兼容 `0.2.2-rc.5` 与 `0.2.3-alpha.3+` |
-| `lead-cordis` | 23 | 官方 `cordis` / 创造（`0.3.0-rc.2`） | `skill-filesystem` 去掉 `customSkillDirs`；`tool-subagent` 设 `agentPreset: cordis` |
+| `lead-ptc` | 26（24 基线 + 2 双版本条件行） | 官方 `ptc`（`0.3.0-rc.5`） | `skill-filesystem` 去掉 `customSkillDirs`；`tool-subagent` 设 `agentPreset: ptc`；`tool-registry-ptc`/`tool-executor-ptc` 与 `tool-document`/`tool-office` 用 `!!js` 条件行兼容 `0.2.2-rc.5` 与 `0.2.3-alpha.3+` |
+| `lead-cordis` | 23 | 官方 `cordis` / 创造（`0.3.0-rc.5`） | `skill-filesystem` 去掉 `customSkillDirs`；`tool-subagent` 设 `agentPreset: cordis` |
 
-- **选 `lead-ptc`**：适合写代码、跑命令、批量改文件与数据处理。PTC 下只有 `run_code` 能直调，其余工具在 TypeScript 代码里用 `tools.xxx()` 调用。
+- **选 `lead-ptc`**：适合写代码、跑命令、批量改文件与数据处理。PTC 下仍只有 `run_code` 能直调；其余工具——包括 CUA 开启时（DSH `0.3.0-rc.3` 起默认开启）作为 `tools.cua_run_code` 绑定暴露的 `cua_run_code`——都在 TypeScript 代码里用 `tools.xxx()` 调用。
 - **选 `lead-cordis`**：工具可直调且带 `tool-cordis`，适合修改 DSH 本体或编写插件的会话（「创造」即 `cordis` 预置）。
 - **自动开启 Team 与成员人设隔离**：选中 `lead-ptc` 或 `lead-cordis` 后，宿主插件会自动为该根会话开启官方 Agent Teams；Lead 指令仅通过作用域 `lead-mode:role` 注入根 Agent，spawn 成员自动走官方 `ptc` / `cordis` 预置，`subagent_fork` 成员只拿极短收尾契约，不再收到「不自己写代码」的人设冲突。
 - **不用预置也能用**：官方 `standard` / `ptc` / `cordis` 原样不动，任何会话仍可直接敲 `/skill lead-mode` 或 `/skill team-digest` 加载方法。
@@ -99,7 +99,7 @@ Lead 只换工作法、不改能力面，因此两个预置各自镜像一个官
 
 ### 1. 控制面与业务面分离
 
-Lead 只负责判断、拆活、派活和汇报结论。它只碰控制面工具（`list_subagent_models`、`list_agents`、`team_task_*`、`send_message`，以及按宿主能力挂载的 7 个作用域 `lead_*` 工具）；看代码、改文件、跑测试、看 CI 和查包全交给成员，`lead-*` 根会话并有全局 `tools.guard` 写守卫拦下 `.scratch/` 以外的直接改文件调用。
+Lead 只负责判断、拆活、派活和汇报结论。它只碰控制面工具（`list_subagent_models`、`list_agents`、`team_task_*`、`send_message`，以及按宿主能力挂载的 7 个作用域 `lead_*` 工具）；看代码、改文件、跑测试、看 CI 和查包全交给成员，`lead-*` 根会话并有全局 `tools.guard` 写守卫拦下 `.scratch/` 以外的直接改文件调用，包括 `run_code` 与 `cua_run_code` 里的 Node 写盘。
 
 - 派活前先调 `list_subagent_models`，按返回值成对选择 `provider/model` 与推理档，不许编造 id；清单只有一条时，成员直接继承 Lead 的路由。
 - 没开 Team 时停手并提示用户开启，不退回自己单干，也不拿普通 `subagent` 顶替团队成员。
@@ -146,7 +146,7 @@ Team 开关是会话级的：模型与推理等级菜单里打开「开启智能
 | 依赖自检命令 | `/lead-mode` | 怀疑依赖没配齐时敲一下 |
 | 待决策收件箱命令 | `/decide`（配合 `lead_decision_*` 工具） | 有异步待决策项时查看或拍板 |
 | 7 个作用域 `lead_*` 工具 | 仅挂载到 `lead-*` 根会话（`lead_activity`、`lead_job_kill`、`lead_compact`、`lead_switch_model`、`lead_decision_post`/`list`/`clear`） | 自动挂载，缺服务时回退 |
-| Lead 根写守卫 | 全局 `tools.guard`（按 `isLeadRoot` 过滤） | 自动生效，只放行 `.scratch/` 台账 |
+| Lead 根写守卫 | 全局 `tools.guard`（按 `isLeadRoot` 过滤） | 自动生效，只放行 `.scratch/` 台账；对 `run_code` 与 `cua_run_code` 里的 Node 写盘做静态扫描 |
 | 常驻 Lead 指令与待决提示 | `lead-mode:role`（`order 610`，466 字，仅 `lead-*` 根）与 `lead-mode:decisions`（`order 90`，无待决时为空） | 自动生效 |
 
 ### `lead-mode` 技能与六份按需参考
@@ -174,12 +174,13 @@ Team 开关是会话级的：模型与推理等级菜单里打开「开启智能
 
 | 项 | 说明 |
 |---|---|
-| 宿主与 Node | 要求 `dsh ~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2`（`engines.dsh`），Node.js `>= 24.9.0` |
+| 宿主与 Node | 要求 `dsh ~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2`（`engines.dsh`），Node.js `>= 24.9.0`；实测至 `0.3.0-rc.5` |
 | Agent Teams | 两代均支持，按运行时工具清单判断；选 `lead-*` 预置自动开启官方 Team |
+| CUA 与 `cua_run_code` | DSH `0.3.0-rc.3` 起 CUA 默认开启；native `lead-cordis` 根直接新增 `cua_run_code` 直调工具，PTC `lead-ptc` 则在 `run_code` 内通过 `tools.cua_run_code` 绑定调用。两种形态的 Node 写盘与 `run_code` 同走一套静态扫描，只允许写入 `.scratch/`，只读或仅桌面观察的程序放行 |
 | 预置适用面 | 镜像自 web-app 预置，只适用于桌面端与 Web profile |
 | 子智能体模型 | 宿主「子智能体 → 模型选择」默认关闭；关着时未配置 `defaultModel` 跟随父路由，设了 `defaultModel` 时优先走 `defaultModel`；`0.2.3+` 修改设置实时生效 |
 | 打断成员 | 工具自身的 `interrupt` 参数默认是 `true`，但官方 `ptc`/`cordis` 基线与两个 `lead-*` 预置都显式写了 `interrupt: false`；硬打断前需请用户开启 |
-| 宿主侵入边界 | `cordis.patch.yml` 只有三行 `insert`（插件本体 + 两个预置），补丁本身不注册全局工具；`tools.guard` 在插件级全局安装但按 `isLeadRoot` 过滤（只对 `lead-*` 根会话拦业务文件直写，子代理与官方预置直接放行）；7 个 `lead_*` 工具与 `lead-mode:decisions` 仅挂载到 `lead-*` 根会话，不拦截请求 |
+| 宿主侵入边界 | `cordis.patch.yml` 只有三行 `insert`（插件本体 + 两个预置），补丁本身不注册全局工具；`tools.guard` 在插件级全局安装但按 `isLeadRoot` 过滤（只对 `lead-*` 根会话拦业务文件直写，子代理与官方预置直接放行），并对 `run_code` / `cua_run_code` 里的 Node 写盘做静态扫描；7 个 `lead_*` 工具与 `lead-mode:decisions` 仅挂载到 `lead-*` 根会话，不拦截请求 |
 | 缺服务降级 | `skills`、`commands`、`agentTeams` 任一缺失时插件仍挂载，仅打 warning 并停用对应能力；旧宿主缺少可观测或会话持久化服务时 `lead_*` 自然回退原流程 |
 | Team 开启边界 | 新一代宿主切到 `lead-ptc` 或 `lead-cordis` 会自动开启该根会话的官方 Team（非 Lead 预置用 `/skill lead-mode` 时需手动开会话开关）；老一代宿主装 profile 包必须由用户显式执行 |
 

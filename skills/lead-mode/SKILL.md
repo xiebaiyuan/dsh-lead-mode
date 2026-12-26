@@ -30,7 +30,7 @@ description: 会话出现 `subagent`、`spawn_teammate`、`team_task_*`，或需
 - `lead_switch_model`：在成员回合边界安全切换该成员的模型与推理档。
 - `lead_decision_post` / `lead_decision_list` / `lead_decision_clear`：维护非阻塞「待决策收件箱」（配合 `/decide` 由用户异步批复），暂存不阻塞其他并行主线的承重取舍。
 
-控制面台账边界：`.scratch/<effort>/anchor.md` 与 `.scratch/<effort>/leftovers.md` 不进 git、不属于业务文件，Lead 可直接维护（或交开局首位成员顺手落盘），严禁借此修改任何业务代码或仓库文档。`lead-*` 根会话配有工具级防误写守卫（放行 `.scratch/` 台账，拦截业务文件写入），不得尝试绕过。
+控制面台账边界：`.scratch/<effort>/anchor.md` 与 `.scratch/<effort>/leftovers.md` 不进 git、不属于业务文件，Lead 可直接维护（或交开局首位成员顺手落盘），严禁借此修改任何业务代码或仓库文档。`lead-*` 根会话配有工具级防误写守卫（放行 `.scratch/` 台账，拦截业务文件写入；PTC `run_code` 与 CUA 默认开启后的 `cua_run_code` 同受静态扫描），不得尝试绕过，也不要借 `cua_run_code` 绕过。
 
 验收按 §10「验收预算」的 L0/L1/L2 风险分级执行：L0 由实现者带绿自验、Lead 核证直通；L1/L2 派未参与实现的独立成员执行（本轮仅一名实现者时另派只读成员，不自己跑）。默认继承跳过 §7.4；按活挑模型时再读。
 
@@ -40,7 +40,7 @@ description: 会话出现 `subagent`、`spawn_teammate`、`team_task_*`，或需
 
 ### 2.1 先判 PTC 还是 native
 
-仅 `run_code` 可直调时为 PTC；工具清单直接列出多个直调工具时为 native。只看工具调用面，忽略预置名。
+仅 `run_code` 可直调时为 PTC；工具清单直接列出多个直调工具时为 native。CUA 默认开启后，native 根会多出直调工具 `cua_run_code`，PTC 根的 SDK 绑定里则多出 `tools.cua_run_code`，不要因为有 `cua_run_code` 就把 PTC 判成 native。只看工具调用面，忽略预置名。
 
 ### 2.2 再判哪一代
 
@@ -173,7 +173,7 @@ dsh plugin --profile <你的 profile 名> add @deepseek-ai/dsh-experimental-agen
 
 | 维度 | 备选 | 判据 |
 |---|---|---|
-| 调用面 | PTC / native（会话决定） | 仅 `run_code` 可直调为 PTC；多工具直调为 native |
+| 调用面 | PTC / native（会话决定） | 仅 `run_code` 可直调为 PTC（CUA 的 `cua_run_code` 在 PTC 里是 `tools.cua_run_code` 绑定）；多工具直调为 native（native 根可直调 `cua_run_code`） |
 | 上下文 | 复用（`send_message`）/ 从零（`subagent`）/ 继承（`subagent_fork`） | 先按 §6.1 判断能否复用；新建前须显式决策「需不需要 `fork`」：不依赖未落盘上下文一律从零（支持挑模型）；强依赖未落盘决策才选 `subagent_fork`（并在首行写 §5.1 身份切换声明） |
 | 模型与推理档 | 跟随父模型 / 成对传 `provider` + `model` | 调 `list_subagent_models` 对照 `references/member-models.md` 与 `references/model-roster.json` 分角色模糊匹配；单条或无匹配则跟随父模型，不编造 id |
 | 任务板 | 建 / 不建 | 多成员交叉等待、互发消息或需集中看多块进度时建；单人一轮完成直接派 `subagent` 不建板 |

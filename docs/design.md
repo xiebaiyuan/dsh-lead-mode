@@ -8,7 +8,7 @@
 
 - **预置只增不改**：`cordis.patch.yml` 全文仅包含三条 `insert`：插件本体（`dsh-lead-mode`）以及两个新建预置（`lead-ptc`、`lead-cordis`）。官方 `standard`、`ptc`、`cordis` 预置一字未改，补丁本身不注册任何全局工具。
 - **提示词按根/子分流且保护 Prefix Cache**：`lead-mode:role`（`order: 610`，宿主 `TEAM_POLICY` 之后第 10 位）对官方预置返回空串，只对 `lead-*` 根会话注入 466 字的 `LEAD_ROLE_SECTION`，对 `subagent`/`subagent_fork` 后代改注入 199 字的 `TEAMMATE_CLOSING_SECTION`（避免子代理继承「不改代码」规则）。`lead-mode:decisions`（`order: 90`）只在 `lead-*` 根且存在待决项时输出一行计数，无待决时返回空串以维持 Prompt Prefix Cache。
-- **全局写守卫按 `isLeadRoot` 过滤**：DSH 的 `ctx.tools.guard` 是宿主插件级接口，因此 `lib/guard.js` 在插件级安装一条守卫并在执行期立刻检查 `isLeadRoot(execution.agent)`。非 Lead 根（官方预置与所有子代理）直接返回 `undefined` 放行；只有 `lead-*` 根会话的 `write`、`edit`、`str_replace_editor`、`apply_patch` 与 PTC `run_code`（静态扫描 Node 写盘 API，先剥离 JS 注释再追踪最多 3 层简单变量绑定）被限制在 `<cwd>/.scratch/` 之内。`bash` / `pwsh` 刻意不拦截，保留 Lead 的只读核证能力。
+- **全局写守卫按 `isLeadRoot` 过滤**：DSH 的 `ctx.tools.guard` 是宿主插件级接口，因此 `lib/guard.js` 在插件级安装一条守卫并在执行期立刻检查 `isLeadRoot(execution.agent)`。非 Lead 根（官方预置与所有子代理）直接返回 `undefined` 放行；只有 `lead-*` 根会话的 `write`、`edit`、`str_replace_editor`、`apply_patch` 与 PTC `run_code` / CUA `cua_run_code`（DSH `0.3.0-rc.3` 起 CUA 默认开启，`cua_run_code` 与 `run_code` 走同一套静态扫描：先剥离 JS 注释再追踪最多 3 层简单变量绑定，读取 `code` 并兼容旧探针 `program`，拒绝文案带实际工具名）被限制在 `<cwd>/.scratch/` 之内。`bash` / `pwsh` 刻意不拦截，保留 Lead 的只读核证能力。
 - **7 个控制面工具子树隔离**：`lead_activity`、`lead_job_kill`、`lead_compact`、`lead_switch_model`、`lead_decision_post` / `lead_decision_list` / `lead_decision_clear` 只挂载在 `lead-*` 根会话的 `rootAgent.ctx.tools` 上，不进全局工具表；涉及成员的操作均先经 `collectDescendantSessions` / `resolveDescendantTarget` 校验目标属于当前 Lead 子树，跨树与盲杀一律拒绝。
 - **生命周期钩子非阻塞**：插件监听 `agent/created`、`agent-preset/selected`、`agent/status` 与 `agent/inbox/claimed`，用于自动开启官方 Team（`lead-*` 根会话）和排空延迟压缩/切模型队列。`agent/created` 内严禁同步 `await agent.whenIdle()`，延迟动作一律转入微任务队列，防止宿主启动死锁。
 - **冲突让位与服务降级**：`skills`、`commands`、`agentTeams` 等各自通过独立 `ctx.inject()` 挂载，缺哪一项只打 warning 并跳过对应能力；若同名 skill 或命令已存在，DSH 按先到先得保留前者，本插件让位。
@@ -37,7 +37,7 @@ persona 与官方英文基线逐字相同，不是差异项。`tool-plugin-manag
 
 ### 各预置具体配置差异
 
-- **`lead-ptc`**：完整镜像官方 `ptc` 相对 `standard` 的三处差异：`workflow-ptc` 与 `tool-workflow` 均 `disabled: true`、`tool-cordis` 换成 `tool-registry-ptc`，加上预置自身的 `id`/`order`。此外额外带两条 `!!js` 条件行，使 `tool-registry-ptc` / `tool-executor-ptc` 与 `tool-document` / `tool-office` 在 `0.2.2-rc.5` 和 `0.2.3-alpha.3+` 上自动选中宿主已安装的那一方。只有 `run_code` 可直调，其余工具均在沙箱 TypeScript 中通过 `tools.xxx()` 调用。
+- **`lead-ptc`**：完整镜像官方 `ptc` 相对 `standard` 的三处差异：`workflow-ptc` 与 `tool-workflow` 均 `disabled: true`、`tool-cordis` 换成 `tool-registry-ptc`，加上预置自身的 `id`/`order`。此外额外带两条 `!!js` 条件行，使 `tool-registry-ptc` / `tool-executor-ptc` 与 `tool-document` / `tool-office` 在 `0.2.2-rc.5` 和 `0.2.3-alpha.3+` 上自动选中宿主已安装的那一方。只有 `run_code` 可直调（CUA 默认开启后的 `cua_run_code` 是 `tools.cua_run_code` 程序绑定，不在直调工具面），其余工具均在沙箱 TypeScript 中通过 `tools.xxx()` 调用。
 - **`lead-cordis`**：完整镜像官方 `cordis` 形态：包含 `tool-cordis` 与 `planning` 分组，工具可直调，启用 workflow 两行，且按官方基线不含 `tool-registry-ptc` 与 `tool-document` / `tool-office`。
 - **`customSkillDirs` 的唯一省略**：官方 `cordis` 与 `ptc` 的 `skill-filesystem` 行都带有 `!!js` 表达式，按 `cordis.patch.yml` 自身的 `baseUrl` 解析 `@deepseek-ai/dsh-agent-preset/package.json` 来拼 `skills` 目录。官方预置的 `baseUrl` 位于 `app.asar` 内，而本插件在 profile 的 `node_modules/dsh-lead-mode/` 下加载，解析不到宿主包会直接抛错，因此该行去掉 config；代价是 `dsh-doc` 不在两个预置的 filesystem skill 目录里。
 - **保持官方打断配置**：`tool-subagent-control` 的 `config.interrupt: false` 两个预置与官方基线同步保留，因此 skill 中的硬打断动作全部写成有条件触发。

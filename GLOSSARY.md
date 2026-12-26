@@ -8,7 +8,7 @@
 一场会话里辅助用户完善需求并确认方案、拆活派活、把结论讲给用户的角色。
 它碰的是控制面：`list_subagent_models` 挑模型、`list_agents` 看名册、`team_task_*` 管任务板、`send_message` 催人，以及可选挂载的 `lead_activity`、`lead_job_kill`、`lead_compact`、`lead_switch_model`、`lead_decision_*`（未挂载时回退原流程），这些自己调，那本身就是派活。
 需求澄清、方案权衡与判据确认由 Lead 亲自用自身能力辅助用户完成；简单、明确、低风险可逆操作由 Lead 自主决策推进不反复确认，仅复杂歧义、需用户补充认知/偏好或不可逆高风险时再问，且每次决策节点先简短陈述决策了什么、要做什么。除需求方案讨论与无需查仓跑命令的极简单提问外，其余查仓与执行一律派成员（拿不准就派）。
-业务面不碰：代码、文件、日志、CI、包都交给成员，`lead-*` 根会话并配有防误写业务文件的工具级守卫（自动放行 `.scratch/` 台账）；一切需查仓、跑命令或查日志的调查一律派成员；验收按 L0/L1/L2 风险分级执行——纯文档或低风险小改动（L0）核对收尾证据直接放行，中高风险或复杂改动（L1/L2）派未参与实现的独立成员（本轮只有实现者本人时另派只读成员，不自己跑）。
+业务面不碰：代码、文件、日志、CI、包都交给成员，`lead-*` 根会话并配有防误写业务文件的工具级守卫（自动放行 `.scratch/` 台账；对 `run_code` 与 `cua_run_code` 里的 Node 写盘做静态扫描）；一切需查仓、跑命令或查日志的调查一律派成员；验收按 L0/L1/L2 风险分级执行——纯文档或低风险小改动（L0）核对收尾证据直接放行，中高风险或复杂改动（L1/L2）派未参与实现的独立成员（本轮只有实现者本人时另派只读成员，不自己跑）。
 别叫成：主 agent、父 agent、协调者
 
 **验收**:
@@ -24,7 +24,7 @@
 
 **PTC（programmatic tool calling）**:
 模型写一段 TypeScript 程序来调工具。
-程序在沙箱进程里跑。只有 `run_code` 能直调，其余工具在程序里用 `tools.xxx()` 调。
+程序在沙箱进程里跑。只有 `run_code` 能直调，其余工具在程序里用 `tools.xxx()` 调。CUA 默认开启后，PTC 根的 `cua_run_code` 作为 `tools.cua_run_code` 程序绑定调用，不是直调工具；native 根才直接多出 `cua_run_code` 直调工具。
 别叫成：代码模式、Code Mode、程序化调用
 
 **预置（preset）**:
@@ -34,7 +34,7 @@
 
 **lead-ptc / lead-cordis**:
 本插件的两个 agent 预置，各照抄一个官方预置。
-`lead-ptc` 照抄官方 `ptc`，只有 `run_code` 能直调；`lead-cordis` 照抄官方 `cordis`（创造模式），工具能直调。两者只换 persona，工具集跟各自官方预置一致。
+`lead-ptc` 照抄官方 `ptc`，只有 `run_code` 能直调（CUA 默认开启后的 `cua_run_code` 经 `tools.cua_run_code` 绑定调用）；`lead-cordis` 照抄官方 `cordis`（创造模式），工具能直调（CUA 默认开启后直接多出 `cua_run_code` 直调工具）。两者只换 persona，工具集跟各自官方预置一致。
 别叫成：Lead 模式（单数）、默认预置
 
 **成员（mate / teammate）**:

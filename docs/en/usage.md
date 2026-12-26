@@ -46,7 +46,7 @@ All capabilities leave official `standard` / `ptc` / `cordis` presets untouched,
 | Dependency check | `/lead-mode` | Run when dependencies look off |
 | Decision inbox command | `/decide` (paired with `lead_decision_*`) | View or resolve pending decisions asynchronously |
 | Seven scoped `lead_*` tools | Mounted onto `lead-*` root `agent.ctx.tools` | Automatic; degrades cleanly if services are missing |
-| Lead root write guard | Global `tools.guard` filtered by `isLeadRoot` | Automatic; allows `.scratch/` ledgers only |
+| Lead root write guard | Global `tools.guard` filtered by `isLeadRoot` | Automatic; allows `.scratch/` ledgers only; statically scans Node fs writes inside `run_code` / `cua_run_code` |
 | Standing instruction & decision count | `lead-mode:role` (`order 610`) & `lead-mode:decisions` (`order 90`) | Automatic |
 
 ### 1. Lead presets (`lead-ptc` and `lead-cordis`)
@@ -60,7 +60,7 @@ Lead changes workflow discipline rather than tool availability, so each preset c
 
 The persona is identical to the official English baseline, so it is not a difference. The `tool-plugin-manager` row and `excludedSkills` (`lead-cordis` only) exist in the official presets too and are likewise not differences.
 
-- **`lead-ptc`**: Programmatic Tool Calling mode. Only `run_code` accepts direct tool calls; bash, file I/O, search, web, todo, skill, goal, plan, compaction, subagent, office, and `team_task_*` run via `tools.xxx()` inside TypeScript. Both `workflow` rows remain disabled as in official `ptc`.
+- **`lead-ptc`**: Programmatic Tool Calling mode. Only `run_code` accepts direct tool calls; `cua_run_code` (CUA is on by default since DSH `0.3.0-rc.3`) is exposed as the `tools.cua_run_code` program binding, while bash, file I/O, search, web, todo, skill, goal, plan, compaction, subagent, office, and `team_task_*` run via `tools.xxx()` inside TypeScript. Both `workflow` rows remain disabled as in official `ptc`.
 - **`lead-cordis`**: Direct-tool creator mode. Includes `tool-cordis`, the `planning` group, and active `workflow` rows for modifying DSH itself or developing plugins, while omitting the `ptc`-side `tool-registry-ptc` and `tool-document`.
 
 Both presets omit `customSkillDirs` because the official `!!js` expression resolves `@deepseek-ai/dsh-agent-preset` relative to `cordis.patch.yml`, which fails when loaded from an external plugin package. Consequently, `dsh-doc` is not included in either preset's filesystem skill list.
@@ -134,7 +134,7 @@ Returns `success` when all dependencies are ready, or `error` with actionable in
 When a Lead preset is active, the plugin enables the following runtime guardrails and control tools strictly for `lead-*` root sessions (zero output and zero interception on official presets):
 
 1. **Standing Lead instruction (`lead-mode:role`, `order: 610`)**: 466 characters injected only into `lead-*` root sessions, instructing the model to halt and point at `/lead-mode` when Team is off. `subagent`/`subagent_fork` descendants receive the 199-character `TEAMMATE_CLOSING_SECTION` instead (allowing direct file edits and specifying the 4-state, 4-section closing template).
-2. **Lead root write guard (`lib/guard.js`)**: Installed globally via `ctx.tools.guard` and filtered at execution time by `isLeadRoot` (subagents and official presets pass through untouched). For `lead-*` roots, `write`, `edit`, `str_replace_editor`, `apply_patch`, and static Node fs writes inside PTC `run_code` (comment-stripped, up to 3 hops of simple bindings) are confined strictly inside `<cwd>/.scratch/`, while `bash` / `pwsh` remain unblocked for read-only verification.
+2. **Lead root write guard (`lib/guard.js`)**: Installed globally via `ctx.tools.guard` and filtered at execution time by `isLeadRoot` (subagents and official presets pass through untouched). For `lead-*` roots, `write`, `edit`, `str_replace_editor`, `apply_patch`, and static Node fs writes inside PTC `run_code` or CUA `cua_run_code` (CUA default-on since DSH `0.3.0-rc.3`; reads `code` and the legacy `program` probe, rejection text names the actual tool; comment-stripped, up to 3 hops of simple bindings) are confined strictly inside `<cwd>/.scratch/`, while read-only or observe-only desktop programs and `bash` / `pwsh` remain unblocked for read-only verification.
 3. **Seven subtree-scoped `lead_*` tools (mounted onto `rootAgent.ctx.tools`)**:
 
 | Tool | Parameters & behavior | Boundaries & fallback |
@@ -175,7 +175,7 @@ This plugin bundles none of the following packages; they are provided by DSH (or
 | `@deepseek-ai/dsh-skill` | `~0.2.2-rc.5 \|\| ^0.2.3-alpha.3 \|\| ^0.3.0-rc.2` | Host | Skills skipped; startup warn |
 | `@deepseek-ai/dsh-commands` | `~0.2.2-rc.5 \|\| ^0.2.3-alpha.3 \|\| ^0.3.0-rc.2` | Host | Commands skipped; startup warn |
 
-`package.json` sets `dshTarget` to `0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.2` and `engines.node` to `>=24.9.0`. On newer hosts, `@deepseek-ai/dsh-experimental-agent-team-profile` is retired (`RETIRED_BUNDLES`) and must not be installed.
+`package.json` sets `dshTarget` to `0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.5` and `engines.node` to `>=24.9.0`, tested through `0.3.0-rc.5`. On newer hosts, `@deepseek-ai/dsh-experimental-agent-team-profile` is retired (`RETIRED_BUNDLES`) and must not be installed.
 
 ## Why legacy install hints pin `@0.2.2-rc.1`
 
@@ -189,6 +189,6 @@ This plugin bundles none of the following packages; they are provided by DSH (or
 
 Omitting the version pulls `latest` (`0.1.5-alpha.2`), which silently installs via preflight yet fails to mount on 0.2.2 hosts (verified with `npm view @deepseek-ai/dsh-experimental-agent-team-profile version` returning `0.1.5-alpha.2`).
 
-Therefore, all legacy instructions in `/lead-mode`, startup warnings, and `SKILL.md` pin `@0.2.2-rc.1` (matching the legacy `next` tag, whereas `package.json` `dshTarget: 0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.2` covers the multi-host newer baseline). The standing Lead instruction (466 characters) omits the command text to stay concise.
+Therefore, all legacy instructions in `/lead-mode`, startup warnings, and `SKILL.md` pin `@0.2.2-rc.1` (matching the legacy `next` tag, whereas `package.json` `dshTarget: 0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.5` covers the multi-host newer baseline). The standing Lead instruction (466 characters) omits the command text to stay concise.
 
 See [agent-teams.md](agent-teams.md) for the side-by-side generation matrix and parallelism rules.

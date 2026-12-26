@@ -245,6 +245,84 @@ describe('lib/guard.js — Lead 根会话写守卫', () => {
     }
   })
 
+  it('cua_run_code 走同一写守卫：code/program 写业务文件被拒，.scratch、只读/桌面观察与子代理/官方预置放行', () => {
+    // `{ code, description }` 写业务文件被拒，拒绝文案带实际工具名 cua_run_code
+    const cuaCodeDenial = guard({
+      name: 'cua_run_code',
+      agent: leadAgent,
+      arguments: {
+        code: `await fs.writeFile('lib/index.js', 'hack')`,
+        description: 'write business file',
+      },
+    })
+    assert.equal(typeof cuaCodeDenial, 'string', 'cua_run_code 写业务文件必须返回拒绝字符串')
+    assert.match(cuaCodeDenial, /cua_run_code/, 'cua_run_code 拒绝文案必须带实际工具名')
+    assert.match(cuaCodeDenial, /writeFile/, 'cua_run_code 拒绝文案必须列出命中的写盘 API')
+
+    // 兼容旧探针 `{ program }`：unlinkSync 同样被拒
+    const cuaProgramDenial = guard({
+      name: 'cua_run_code',
+      agent: leadAgent,
+      arguments: { program: `fs.unlinkSync('package.json')` },
+    })
+    assert.equal(typeof cuaProgramDenial, 'string', 'cua_run_code 旧 program 探针写业务文件必须被拒')
+    assert.match(cuaProgramDenial, /cua_run_code/)
+    assert.match(cuaProgramDenial, /unlinkSync/)
+
+    // inspectRunCodeWrite 第三参传入工具名时文案带实际工具名；默认仍兼容 run_code
+    const cuaInspection = inspectRunCodeWrite(`fs.writeFileSync('src/app.js', 'x')`, cwd, 'cua_run_code')
+    assert.equal(cuaInspection.blocked, true)
+    assert.match(cuaInspection.reason ?? '', /禁止在 cua_run_code 中/)
+    const defaultInspection = inspectRunCodeWrite(`fs.writeFileSync('src/app.js', 'x')`, cwd)
+    assert.equal(defaultInspection.blocked, true)
+    assert.match(defaultInspection.reason ?? '', /禁止在 run_code 中/)
+    assert.ok(!(defaultInspection.reason ?? '').includes('cua_run_code'), '默认调用不得把 run_code 文案改成 cua_run_code')
+
+    // 写 .scratch/ 台账放行
+    assert.equal(
+      guard({
+        name: 'cua_run_code',
+        agent: leadAgent,
+        arguments: {
+          code: `const p = path.join(cwd, '.scratch', 'e1', 'cua.md'); await fs.writeFile(p, 'ledger')`,
+          description: 'append scratch ledger',
+        },
+      }),
+      undefined,
+    )
+
+    // 只读 / 桌面只 observe 的程序放行
+    assert.equal(
+      guard({
+        name: 'cua_run_code',
+        agent: leadAgent,
+        arguments: {
+          code: `
+            const screenshot = await cua.getScreenshot();
+            const windows = await cua.listWindows();
+            const text = fs.readFileSync('src/app.js', 'utf8');
+            await tools.send_message({ agent: 'coder', message: 'read-only check done' });
+            console.log(screenshot, windows, text);
+          `,
+          description: 'observe desktop only and read files',
+        },
+      }),
+      undefined,
+    )
+
+    // 子代理与官方预置的 cua_run_code 全部放行
+    for (const agent of [subagent, officialAgent]) {
+      assert.equal(
+        guard({
+          name: 'cua_run_code',
+          agent,
+          arguments: { code: `fs.writeFileSync('lib/index.js', 'ok')`, description: 'write' },
+        }),
+        undefined,
+      )
+    }
+  })
+
   it('installLeadWriteGuard 通过 ctx.inject(["tools"]) 注册到 tools.guard', () => {
     const installed = []
     const ctx = createMockCtx({

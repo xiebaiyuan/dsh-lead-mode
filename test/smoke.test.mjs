@@ -1737,12 +1737,12 @@ test('systemPrompt.section(lead-mode:role) 仅在 lead-* 预设下生效，并�
   assert.equal(erroredLineageText, plugin.TEAMMATE_CLOSING_SECTION, '血缘查询抛错时保守降级为成员契约')
 })
 
-test('package.json、locale 与 icon 元数据满足三版本（0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.2）契约', async () => {
+test('package.json、locale 与 icon 元数据满足三版本（0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.5）契约', async () => {
   const pkg = JSON.parse(await readFile(resolve(repoRoot, 'package.json'), 'utf8'))
   assert.match(pkg.version, /^0\.\d+\.\d+$/)
   assert.equal(pkg.engines?.dsh, '~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2')
   assert.equal(pkg.engines?.node, '>=24.9.0')
-  assert.equal(pkg.dshTarget, '0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.2')
+  assert.equal(pkg.dshTarget, '0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.5')
   for (const peer of [
     '@deepseek-ai/dsh',
     '@deepseek-ai/dsh-agent-preset-registry',
@@ -1914,6 +1914,22 @@ test('合流集成：Lead 根会话挂载 7 个 scoped 工具、/decide、tools.
       typeof writeGuard({ name: 'write', agent: existingLeadRoot, arguments: { file_path: 'lib/index.js' } }),
       'string',
       'Lead 根写业务文件必须被 guard 拦截',
+    )
+    const cuaGuardDenial = writeGuard({
+      name: 'cua_run_code',
+      agent: existingLeadRoot,
+      arguments: { code: `fs.writeFileSync('lib/index.js', 'hack')`, description: 'write business file' },
+    })
+    assert.equal(typeof cuaGuardDenial, 'string', 'Lead 根 cua_run_code 写业务文件必须被 guard 拦截')
+    assert.match(cuaGuardDenial, /cua_run_code/, 'Lead 根 cua_run_code 拒绝文案必须带实际工具名')
+    assert.equal(
+      writeGuard({
+        name: 'cua_run_code',
+        agent: existingLeadRoot,
+        arguments: { code: `fs.writeFileSync('.scratch/e1/anchor.md', 'ledger')`, description: 'append ledger' },
+      }),
+      undefined,
+      'Lead 根 cua_run_code 写 .scratch/ 台账必须放行',
     )
     assert.equal(
       writeGuard({ name: 'write', agent: existingLeadRoot, arguments: { file_path: '.scratch/e1/anchor.md' } }),

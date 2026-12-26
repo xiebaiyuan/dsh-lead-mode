@@ -1,6 +1,6 @@
 // 预置结构与 Lead 角色段断言。
 //
-// 1. 两个额外预置（lead-ptc 与 lead-cordis）镜像 0.3.0-rc.2 官方 ptc / cordis
+// 1. 两个额外预置（lead-ptc 与 lead-cordis）镜像 0.3.0-rc.5 官方 ptc / cordis
 //    预置并向后兼容 0.2.3-alpha.3 / 0.2.2-rc.5，保持官方英文 persona 基线，
 //    只在以下文档记录处偏离：
 //    - skill-filesystem 省略 customSkillDirs（依赖 baseUrl 解析宿主包，外部包会抛错）；
@@ -243,7 +243,7 @@ test('每个预置的行 id 集合与对应官方预置（加双版本兼容行�
   }
 })
 
-test('除豁免行外，其余行与官方 0.3.0-rc.2 fixture 逐字段一致', async () => {
+test('除豁免行外，其余行与官方 0.3.0-rc.5 fixture 逐字段一致', async () => {
   const { byId } = findLeadPresets(await loadPatch())
   for (const expected of PRESETS) {
     const presetPlugins = byId.get(expected.id).config.plugins
@@ -312,7 +312,7 @@ test('lead-ptc 与 lead-cordis 具备双版本兼容行并省略 customSkillDirs
   assert.ok(raw.slice(cordisAt).includes('customSkillDirs') && raw.slice(cordisAt).includes('baseUrl'))
 })
 
-test('lead-ptc 双版本 disabled 表达式在 0.2.2-rc.5 与 0.2.3-alpha.2+ / 0.3.0-rc.2 宿主下准确二选一', async () => {
+test('lead-ptc 双版本 disabled 表达式在 0.2.2-rc.5 与 0.2.3-alpha.2+ / 0.3.0-rc.5 宿主下准确二选一', async () => {
   const { byId } = findLeadPresets(await loadPatch())
   const ptcById = new Map(byId.get('lead-ptc').config.plugins.map((row) => [row.id, row]))
 
@@ -350,7 +350,7 @@ test('lead-ptc 双版本 disabled 表达式在 0.2.2-rc.5 与 0.2.3-alpha.2+ / 0
   assert.equal(evaluators.get('tool-registry-ptc')(rc5Ctx), true)
   assert.equal(evaluators.get('tool-document')(rc5Ctx), true)
 
-  // 0.2.3-alpha.3 / 0.3.0-rc.2：仅命中 tool-registry-ptc 与 tool-document
+  // 0.2.3-alpha.3 / 0.3.0-rc.5：仅命中 tool-registry-ptc 与 tool-document
   const alpha3Ctx = makeMockCtx([
     '@deepseek-ai/dsh-tool-registry-ptc',
     '@deepseek-ai/dsh-tool-document',

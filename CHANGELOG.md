@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+跟进 DSH `0.3.0-rc.5`：`0.3.0-rc.2 → rc.5` 无破坏性插件 API 或官方预置行变化；唯一实质缺口是 CUA 自 `rc.3` 起默认开启后，`cua_run_code` 能绕过只拦 `run_code` 的写守卫（native 根如 `lead-cordis` 直接新增直调工具，PTC 根 `lead-ptc` 在 `run_code` 内经 `tools.cua_run_code` 绑定调用），本版将它纳入同一静态扫描并同步版本声明与文档。
+
+- **兼容 DSH 0.3.0-rc.5**。逐项核对 `0.3.0-rc.2 → rc.5`：插件 API 与官方 `ptc` / `cordis` 预置行零破坏性改动（官方预置逐字节未变）；`engines.dsh` 与四条 `@deepseek-ai/dsh*` peer 范围原本已覆盖 rc.5，保持不变；`dshTarget` 改为 `0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.5`，README / docs 的官方基线与预置说明同步到 `0.3.0-rc.5`，`package.json` 升至 `0.5.0`。
+- **CUA 默认开启后的 `cua_run_code` 纳入 Lead 根写守卫**。`lib/guard.js` 新增 `PROGRAM_WRITE_TOOLS = new Set(['run_code', 'cua_run_code'])`；`inspectRunCodeWrite(code, cwd, toolName = 'run_code')` 保持默认兼容并把实际工具名写进拒绝文案。CUA 自 rc.3 起默认开启：非 `ptc` 的 native 根（如 `lead-cordis`）直接把 `cua_run_code` 作为直调工具，PTC 根 `lead-ptc` 则在 `run_code` 内通过 `tools.cua_run_code` 绑定调用；两种形态读 `{ code, description }` 并兼容旧探针 `{ program }`，与 `run_code` 共用同一套静态 Node 写盘扫描：写 `.scratch/` 台账、只读或仅桌面观察的程序放行，子代理与官方预置仍全部放行，`bash` / `pwsh` 仍不拦。新增 1 条 `test/runtime-p1.test.mjs` 用例、`test/smoke.test.mjs` 合流集成补 `cua_run_code` 被拦断言；README 兼容与限制表增加 CUA 行，SKILL / tool-signatures / usage / design / why 的写守卫说明同步补齐。
+- **已核对但不需改动的 rc.3–rc.5 变化**。native tool-registry 的 `config.allow` 是通用新选项；官方 Chat 用它只保留 `web_search` / `web_fetch`，未配置时行为不变，Lead 预置需要完整工具面（含动态 `lead_*` / Team 工具），未添加该白名单；working-directory-context 的 `required` 由官方预置继承 Host 行，`lead-*` 预置无需改动；Bash/pwsh 执行层允许省略 `description`，但模型侧 schema 仍为必填；user-questions 阻塞超时与 ui-tool 状态卡不触及本插件。`cordis.patch.yml` 预置行与 `test/fixtures/*.yml` 均未改动（rc.5 官方 `ptc` / `cordis` 与 rc.2 一致），仅补丁头注释标注预置行已验证到 rc.5。
+- **验证**。`node --test test/*.test.mjs` 90 条测试全绿（新增 `cua_run_code` 守卫用例 1 条）、`npm run check`、`node scripts/changelog-section.mjs 0.5.0` 与 `npm pack --dry-run --json` 通过，并由独立成员复跑确认（90 pass / 0 fail，diff 未越界、无测试弱化）。隔离 `DSH_HOME` 的 DSH `0.3.0-rc.5` 上安装 0.5.0 tarball：`--dump-config` 列出插件与两个 `lead-*` 预置，headless 冷启动到模型传输层且无激活错误，会话 skill catalog 已注册 `lead-mode` / `team-digest`。官方 `verify-runtime.mjs` 因 Electron 安装无法定位 `@deepseek-ai/dsh` 包锚点判 `inconclusive`；Web 预置真实会话面与 `cua_run_code` 端到端运行时行为未实测（由单测/集成断言与 DSH 源码核对支撑），不写成已实测。
+
 ## 0.4.0
 
 跟进 DSH `0.3.0-rc.2`：在原有 `0.2.2-rc.5` 与 `0.2.3-alpha.3+` 两条宿主线之外增加第三条，`0.3.0` 上无需改任何预置行即可挂载。

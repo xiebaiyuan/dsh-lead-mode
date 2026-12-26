@@ -66,7 +66,7 @@ The cap for this standing instruction is 479 characters (errors at 480; checked 
 
 - **`/lead-mode` diagnostic command**: Checks whether the Team runtime is mounted and whether both `lead-ptc` and `lead-cordis` are registered, returning `success` when ready or `error` with the exact host-appropriate next step.
 - **Seven scoped `lead_*` tools & `/decide`**: Mounted onto `lead-*` root sessions when supported by host services for subtree observability (`lead_activity`), safe background job termination (`lead_job_kill`), idle-boundary compaction (`lead_compact`), turn-boundary model switching (`lead_switch_model`), and the non-blocking decision inbox (`lead_decision_post` / `lead_decision_list` / `lead_decision_clear` + `/decide` + `order 90` context). Gracefully falls back when services are absent.
-- **Lead root write guard**: Installs a global `ctx.tools.guard` filtered by `isLeadRoot` so `lead-*` root sessions can only mutate `<cwd>/.scratch/` ledgers via `write`/`edit`/`str_replace_editor`/`apply_patch` or static Node fs writes inside PTC `run_code`, while subagents and official presets pass through untouched and `bash`/`pwsh` remain unblocked for read-only verification.
+- **Lead root write guard**: Installs a global `ctx.tools.guard` filtered by `isLeadRoot` so `lead-*` root sessions can only mutate `<cwd>/.scratch/` ledgers via `write`/`edit`/`str_replace_editor`/`apply_patch` or static Node fs writes inside PTC `run_code` or CUA `cua_run_code` (`cua_run_code` joined Lead root sessions when CUA became default-on in DSH `0.3.0-rc.3` — direct on native roots such as `lead-cordis`, via the `tools.cua_run_code` binding on the PTC root `lead-ptc` — and shares the same static scan as `run_code`), while subagents and official presets pass through untouched and `bash`/`pwsh` remain unblocked for read-only verification.
 
 ## Why the legacy install command pins `@0.2.2-rc.1`
 
@@ -113,7 +113,7 @@ With `0.1.5-alpha.2`, classic subagent stays enabled and collides with Team tool
 
 ### How `dsh-lead-mode` prevents mismatched installs
 
-`package.json` explicitly declares `"engines": { "dsh": "~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2", "node": ">=24.9.0" }`, so DSH preflight rejects incompatible host versions cleanly instead of silently installing. It reads `engines.dsh` only; `engines.node` and the repo-local `dshTarget` field (`0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.2`) are informational.
+`package.json` explicitly declares `"engines": { "dsh": "~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2", "node": ">=24.9.0" }`, so DSH preflight rejects incompatible host versions cleanly instead of silently installing. It reads `engines.dsh` only; `engines.node` and the repo-local `dshTarget` field (`0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.5`) are informational.
 
 ## Why the plugin does not bundle the Team runtime
 

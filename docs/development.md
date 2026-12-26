@@ -9,7 +9,7 @@ package.json                     包元数据，dsh.bundle.patch 指向 cordis.p
 cordis.patch.yml                 三条 insert：插件本体 + lead-ptc 预置 + lead-cordis 预置
 lib/                             宿主入口与运行时控制模块（共 5 个零依赖 ESM 模块）：
   index.js                         扫描 skills/、注册 /lead-mode 与 /decide、自动开 Team、挂载工具与提示词
-  guard.js                         Lead 根防误写守卫（tools.guard，按 isLeadRoot 过滤，只放行 .scratch/）
+  guard.js                         Lead 根防误写守卫（tools.guard，按 isLeadRoot 过滤，只放行 .scratch/；静态扫描 run_code / cua_run_code 的 Node 写盘）
   observability.js                 lead_activity 与 lead_job_kill（子树隔离观测与安全杀作业）
   lifecycle.js                     lead_compact 与 lead_switch_model（空闲/回合边界延迟执行队列）
   decisions.js                     lead_decision_*、/decide 命令与 lead-mode:decisions 提示词上下文
@@ -18,7 +18,7 @@ skills/lead-mode/SKILL.md        Lead 工作法主文档（552 行）
 skills/lead-mode/references/     六份按需参考：ptc-calls、old-gen、member-models、model-roster.json、tool-signatures、long-horizon
 skills/team-digest/SKILL.md      团队汇总 skill（214 行）
 dsh-plugin.naming.json           插件命名清单（含 7 个 lead_* 工具、2 条命令、2 个 skill）
-test/                            4 份零依赖行为测试，共 86 条用例（fixtures/ 为官方预置对照基线）
+test/                            4 份零依赖行为测试，共 90 条用例（fixtures/ 为官方预置对照基线）
 scripts/                         校验与发布脚本（check-patch、validate-names、changelog-section、sync-naming-validator）
 assets/                          图标（icon.svg 随 npm 包发布）、社交预览图、机制图与实机截图
 docs/                            中文补充文档（docs/en/ 为对应英文版，均不打进 npm 包）

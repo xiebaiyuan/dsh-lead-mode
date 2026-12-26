@@ -7,9 +7,9 @@
 A Lead workflow plugin for DeepSeek Harness (DSH): the Lead model plans, delegates, and reports conclusions, while members explore, build, and run independent verification. DSH provides the tools; this plugin supplies the method.
 
 [![npm version](https://img.shields.io/npm/v/dsh-lead-mode?color=4D6BFE)](https://www.npmjs.com/package/dsh-lead-mode)
-[![dsh version](https://img.shields.io/badge/dsh-~0.2.2--rc.5%20%7C%7C%20%5E0.2.3--alpha.3-4D6BFE)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/package.json)
+[![dsh version](https://img.shields.io/badge/dsh-~0.2.2--rc.5%20%7C%7C%20%5E0.2.3--alpha.3%20%7C%7C%20%5E0.3.0--rc.2-4D6BFE)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/package.json)
 [![license](https://img.shields.io/badge/license-MIT-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/LICENSE)
-[![tests](https://img.shields.io/badge/tests-86%20passing-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
+[![tests](https://img.shields.io/badge/tests-90%20passing-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
 [![downloads](https://img.shields.io/npm/dm/dsh-lead-mode)](https://www.npmjs.com/package/dsh-lead-mode)
 [![CI](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml/badge.svg)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
 
@@ -21,7 +21,7 @@ A Lead workflow plugin for DeepSeek Harness (DSH): the Lead model plans, delegat
 
 ## What it is
 
-A Lead workflow plugin for DSH (DeepSeek Harness). Current release: `0.4.0`, targeting hosts `~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2` and Node.js `>= 24.9.0`, MIT licensed.
+A Lead workflow plugin for DSH (DeepSeek Harness). Current release: `0.5.0`, targeting hosts `~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2` and Node.js `>= 24.9.0`, tested through `0.3.0-rc.5`, MIT licensed.
 
 The official Agent Teams runtime gives the model delegation primitives (`spawn_teammate`, `send_message`, `team_task_*` on older hosts; `subagent`, `send_message`, `team_task_*`, and automatic settlement notices on newer hosts). What the runtime leaves unspecified is the operating discipline: when to split work, who owns which files, how to wait without polling, how to verify output independently, and when to stop or escalate.
 
@@ -77,10 +77,10 @@ Lead mode changes workflow discipline, not tool capabilities, so each preset mir
 
 | Preset | Plugin rows | Official baseline | Difference |
 |---|---|---|---|
-| `lead-ptc` | 26 (24 baseline + 2 dual-version conditional rows) | `ptc` (`0.3.0-rc.2`) | `tool-subagent` sets `agentPreset: ptc`; `skill-filesystem` omits `customSkillDirs`; `tool-registry-ptc`/`tool-executor-ptc` and `tool-document`/`tool-office` use `!!js` conditions for `0.2.2-rc.5` and `0.2.3-alpha.3+` |
-| `lead-cordis` | 23 | `cordis` / Create (`0.3.0-rc.2`) | `tool-subagent` sets `agentPreset: cordis`; `skill-filesystem` omits `customSkillDirs` |
+| `lead-ptc` | 26 (24 baseline + 2 dual-version conditional rows) | `ptc` (`0.3.0-rc.5`) | `tool-subagent` sets `agentPreset: ptc`; `skill-filesystem` omits `customSkillDirs`; `tool-registry-ptc`/`tool-executor-ptc` and `tool-document`/`tool-office` use `!!js` conditions for `0.2.2-rc.5` and `0.2.3-alpha.3+` |
+| `lead-cordis` | 23 | `cordis` / Create (`0.3.0-rc.5`) | `tool-subagent` sets `agentPreset: cordis`; `skill-filesystem` omits `customSkillDirs` |
 
-- **Pick `lead-ptc`** for coding, bulk file edits, shell pipelines, and data processing. Under PTC, only `run_code` accepts direct calls while every other tool runs inside TypeScript via `tools.xxx()`.
+- **Pick `lead-ptc`** for coding, bulk file edits, shell pipelines, and data processing. Under PTC, only `run_code` accepts direct calls; every other tool — including `cua_run_code` when CUA is on (default-on since DSH `0.3.0-rc.3`), exposed as the `tools.cua_run_code` binding — runs inside TypeScript via `tools.xxx()`.
 - **Pick `lead-cordis`** when you want direct tool calls with `tool-cordis` enabled, such as modifying DSH itself or creating plugins.
 - **Automatic Team & member isolation**: Selecting `lead-ptc` or `lead-cordis` automatically enables official Agent Teams on the root session, injects Lead instructions only to the root agent via `lead-mode:role`, routes spawned members to official `ptc` / `cordis`, and gives forked children only the compact teammate closing contract.
 - **Standalone skills preserved**: Official `standard` / `ptc` / `cordis` presets stay untouched, and any session can still invoke `/skill lead-mode` or `/skill team-digest` directly.
@@ -97,7 +97,7 @@ Delegation separates the **control plane** (Lead) from the **work plane** (membe
 
 ### 1. Control plane vs. work plane
 
-The Lead handles only decisions, task splitting, delegation, and final reporting. It interacts exclusively with control-plane tools (`list_subagent_models`, `list_agents`, `team_task_*`, `send_message`, plus the seven scoped `lead_*` tools when mounted) and leaves code reading, edits, test runs, log checks, CI verification, and packaging to members; a global `tools.guard` filtered to `lead-*` roots blocks direct writes outside `<cwd>/.scratch/`.
+The Lead handles only decisions, task splitting, delegation, and final reporting. It interacts exclusively with control-plane tools (`list_subagent_models`, `list_agents`, `team_task_*`, `send_message`, plus the seven scoped `lead_*` tools when mounted) and leaves code reading, edits, test runs, log checks, CI verification, and packaging to members; a global `tools.guard` filtered to `lead-*` roots blocks direct writes outside `<cwd>/.scratch/`, including Node fs writes inside `run_code` and `cua_run_code`.
 
 - Before spawning members, the Lead calls `list_subagent_models` and picks valid `provider/model` pairs (and reasoning effort when authorized), never inventing model IDs. When the list has a single entry, members inherit the Lead's route.
 - If Team tools are unavailable, the Lead halts and asks you to enable Team instead of working solo or substituting plain `subagent` for teammates.
@@ -144,7 +144,7 @@ Team 开关是会话级的：模型与推理等级菜单里打开「开启智能
 | Dependency check | `/lead-mode` | Run whenever Team readiness looks unclear |
 | Decision inbox command | `/decide` (paired with `lead_decision_*` tools) | View or resolve non-blocking pending decisions |
 | Seven scoped `lead_*` tools | Mounted only on `lead-*` root sessions (`lead_activity`, `lead_job_kill`, `lead_compact`, `lead_switch_model`, `lead_decision_post`/`list`/`clear`) | Automatic; falls back cleanly if unmounted |
-| Lead root write guard | Global `tools.guard` filtered by `isLeadRoot` | Automatic; allows `.scratch/` ledgers only |
+| Lead root write guard | Global `tools.guard` filtered by `isLeadRoot` | Automatic; allows `.scratch/` ledgers only; statically scans Node fs writes inside `run_code` and `cua_run_code` |
 | Standing Lead instruction & decision count | `lead-mode:role` (`order 610`, 466 chars, `lead-*` roots only) and `lead-mode:decisions` (`order 90`, empty when 0 pending) | Automatic |
 
 ### `lead-mode` skill & six on-demand references
@@ -172,12 +172,13 @@ Six reference files under `skills/lead-mode/references/` load only when relevant
 
 | Item | Behavior & limit |
 |---|---|
-| Host & runtime | Requires `dsh ~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2` (`engines.dsh`) and Node.js `>= 24.9.0` |
+| Host & runtime | Requires `dsh ~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2` (`engines.dsh`) and Node.js `>= 24.9.0`; tested through `0.3.0-rc.5` |
 | Agent Teams | Supports both generations; selecting `lead-*` presets enables official Team automatically |
+| CUA & `cua_run_code` | CUA is on by default since DSH `0.3.0-rc.3`; native `lead-cordis` roots get `cua_run_code` as a direct tool, while PTC `lead-ptc` exposes it as the `tools.cua_run_code` binding called inside `run_code`. Both forms go through the same static Node fs scan as `run_code` and stay confined to `.scratch/`, while read-only/observe-only desktop programs pass |
 | Profile scope | Presets mirror web-app presets and apply only to desktop or Web profiles |
 | Subagent models | Host **Subagent → Model selection** is off by default; when unset, `defaultModel` (if configured) takes precedence over inheriting the parent route, and `0.2.3+` applies setting edits live on the next delegation |
 | Interrupting members | The tool's own `interrupt` parameter defaults to `true`, but the official `ptc`/`cordis` baselines and the `lead-*` presets all set `interrupt: false`; ask the user to enable it before issuing hard interrupts |
-| Host footprint | `cordis.patch.yml` has only 3 `insert` entries (plugin + 2 presets) and registers no global tools; `tools.guard` is installed globally at plugin level and filters by `isLeadRoot` (subagents and official presets pass through untouched); seven `lead_*` tools and `lead-mode:decisions` mount only on `lead-*` root sessions. No HTTP request interceptors |
+| Host footprint | `cordis.patch.yml` has only 3 `insert` entries (plugin + 2 presets) and registers no global tools; `tools.guard` is installed globally at plugin level, filters by `isLeadRoot` (subagents and official presets pass through untouched), and statically scans Node fs writes inside `run_code` / `cua_run_code`; seven `lead_*` tools and `lead-mode:decisions` mount only on `lead-*` root sessions. No HTTP request interceptors |
 | Graceful degradation | If `skills`, `commands`, or `agentTeams` is missing, the plugin still mounts, logs a warning, and skips only that surface; if `sessionPersistence` or `jobs` is absent, `lead_*` tools fall back cleanly |
 | Team enablement scope | Selecting `lead-ptc` or `lead-cordis` automatically enables official Team on newer hosts (the manual switch is only needed when running `/skill lead-mode` in non-Lead presets); installing the legacy profile package remains an explicit user action |
 

@@ -6,7 +6,7 @@ Lead mode delegates through the official DSH Agent Teams runtime rather than bun
 
 ## Side-by-side comparison
 
-The legacy generation ended with `0.2.2-rc.1`; the newer generation ships with base/web bundles, starting at `rc.3` of the `0.2.2` line and covering both `0.2.2-rc.5` and `0.2.3-alpha.3+`. This boundary describes the runtime API only; `dsh-lead-mode` `0.4.0` supports `~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2`.
+The legacy generation ended with `0.2.2-rc.1`; the newer generation ships with base/web bundles, starting at `rc.3` of the `0.2.2` line and covering both `0.2.2-rc.5` and `0.2.3-alpha.3+`. This boundary describes the runtime API only; `dsh-lead-mode` `0.5.0` supports `~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2`.
 
 | Dimension | Legacy (`<= 0.2.2-rc.1`) | New (`rc.3` of the `0.2.2` line onward, plus `0.2.3` alpha) |
 |---|---|---|
@@ -62,7 +62,8 @@ On newer hosts, the plugin mounts seven subtree-scoped control tools onto `lead-
 
 `lead-ptc` runs tools through `run_code`, while `lead-cordis` invokes tools directly:
 
-- **`lead-ptc` only**: Only `run_code` is directly callable; call `await tools.team_task_list({})`, `subagent`, and `send_message` inside your TypeScript program.
+- **`lead-ptc` only**: Only `run_code` is directly callable; call `await tools.team_task_list({})`, `subagent`, and `send_message` inside your TypeScript program. Since DSH `0.3.0-rc.3` CUA is on by default: on `lead-ptc`, `cua_run_code` is exposed as the `tools.cua_run_code` program binding, invoked inside `run_code` as `await tools.cua_run_code({ code, description })`.
+- **Both presets (CUA)**: CUA is on by default since DSH `0.3.0-rc.3`. Native roots such as `lead-cordis` get `cua_run_code` as a direct tool; the PTC root `lead-ptc` calls it through the `tools.cua_run_code` binding and cannot invoke it directly. Parameters are `{ code, description }`, with the legacy `{ program }` probe. Both forms go through the same static Lead write-guard scan as `run_code`: Node fs writes outside `.scratch/` are rejected, so it cannot be used to bypass the guard.
 - **`lead-ptc` only**: `team_task_list`, `team_task_get`, and `list_agents` are concurrency-safe and can run concurrently with `Promise.all`.
 - **Both presets**: Never call `wait_agent` to wait on members (it wastes `run_code`'s 120s default / 600s max budget); end your turn after delegating and nudge via `send_message`.
 - **Both presets**: The official baselines and both `lead-*` presets set `interrupt: false` on `tool-subagent-control` (the tool's own default is `true`); ask the user to enable it before hard interrupts, or send a message instructing the member to stop at a safe checkpoint.

@@ -66,7 +66,7 @@ dsh plugin --profile <你的 profile 名> add @deepseek-ai/dsh-experimental-agen
 
 - **`/lead-mode` 自检命令**：立即检查 Team 运行时与 `lead-ptc` / `lead-cordis` 注册状态，依赖齐就返回 success，缺哪项就按当前宿主代际直接给出可执行的下一步操作。
 - **7 个作用域 `lead_*` 工具与 `/decide` 命令**：按宿主能力挂载到 `lead-*` 根会话，管成员活动观测（`lead_activity`）、安全杀作业（`lead_job_kill`）、空闲边界压缩（`lead_compact`）、回合边界切模型（`lead_switch_model`）和非阻塞待决策收件箱（`lead_decision_post` / `lead_decision_list` / `lead_decision_clear` + `/decide` + `order 90` 轻量计数上下文）。缺服务或老宿主不支持时自然回退。
-- **Lead 根工具级写守卫**：在 `ctx.tools` 全局挂一条守卫，只拦截 `lead-*` 根会话对 `.scratch/` 以外业务文件的直接改写（包括 `write`/`edit`/`str_replace_editor`/`apply_patch` 与 PTC `run_code` 里的 Node 写盘 API），子代理与官方预置直接放行，`bash`/`pwsh` 不拦以保留只读核证能力。
+- **Lead 根工具级写守卫**：在 `ctx.tools` 全局挂一条守卫，只拦截 `lead-*` 根会话对 `.scratch/` 以外业务文件的直接改写（包括 `write`/`edit`/`str_replace_editor`/`apply_patch` 与 PTC `run_code`、CUA `cua_run_code` 里的 Node 写盘 API；`cua_run_code` 自 DSH `0.3.0-rc.3` 起随 CUA 默认开启进入 Lead 根会话——native 根如 `lead-cordis` 直调，PTC 根 `lead-ptc` 经 `tools.cua_run_code` 绑定调用——与 `run_code` 走同一套静态扫描），子代理与官方预置直接放行，`bash`/`pwsh` 不拦以保留只读核证能力。
 
 ## 为什么老一代的安装命令必须带版本号
 

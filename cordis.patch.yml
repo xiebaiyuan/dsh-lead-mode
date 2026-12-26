@@ -1,6 +1,6 @@
 # dsh-lead-mode bundle patch (targeting dsh ~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2)
 #
-# Compatible with DSH 0.2.2-rc.5, 0.2.3-alpha.3+ and 0.3.0-rc.2+.
+# Compatible with DSH 0.2.2-rc.5, 0.2.3-alpha.3+ and 0.3.0-rc.2+; preset rows verified through 0.3.0-rc.5.
 #
 # Three inserts.
 #

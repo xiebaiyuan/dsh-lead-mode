@@ -6,7 +6,7 @@ Lead 模式依靠 DSH 官方的 Team 运行时派活，本插件不内置运行�
 
 ## 两代 Agent Teams 对比
 
-老一代运行时止步于 `0.2.2-rc.1`；新一代随主包下发，`0.2.2` 线上从 `rc.3` 开始，现已覆盖 `0.2.2-rc.5` 与 `0.2.3-alpha.3+`。分界线只看运行时 API；本插件 `0.4.0` 同时兼容 `~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2`。
+老一代运行时止步于 `0.2.2-rc.1`；新一代随主包下发，`0.2.2` 线上从 `rc.3` 开始，现已覆盖 `0.2.2-rc.5` 与 `0.2.3-alpha.3+`。分界线只看运行时 API；本插件 `0.5.0` 同时兼容 `~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2`。
 
 | 维度 | 老一代（宿主 `<= 0.2.2-rc.1`） | 新一代（`0.2.2` 线的 `rc.3` 起，及 `0.2.3` alpha 线） |
 |---|---|---|
@@ -64,7 +64,8 @@ dist-tag 实测记录见 [usage.md](usage.md) 最后一节。
 
 `lead-ptc` 走 PTC 执行，而 `lead-cordis` 是 native 直调。使用差异如下：
 
-- **仅 `lead-ptc`**：只有 `run_code` 能直接调用；`team_task_*`、`subagent`、`send_message`、`wait_agent` 都在 TypeScript 沙箱里以 `await tools.team_task_list({})` 形式调用。
+- **仅 `lead-ptc`**：仍只有 `run_code` 能直接调用；`team_task_*`、`subagent`、`send_message`、`wait_agent` 都在 TypeScript 沙箱里以 `await tools.team_task_list({})` 形式调用。CUA 默认开启后（DSH `0.3.0-rc.3` 起），`cua_run_code` 在 `lead-ptc` 里作为 `tools.cua_run_code` 程序绑定，在 `run_code` 内调用：`await tools.cua_run_code({ code, description })`。
+- **两个预置通用（CUA）**：DSH `0.3.0-rc.3` 起 CUA 默认开启。native 根（如 `lead-cordis`）直接多出 `cua_run_code` 直调工具；PTC 根 `lead-ptc` 经 `tools.cua_run_code` 绑定调用，不能直调。参数为 `{ code, description }`，兼容旧探针 `{ program }`。两种形态都与 `run_code` 同受 Lead 写守卫静态扫描：写 `.scratch/` 以外的 Node 写盘会被拒，不能借它绕过写守卫。
 - **仅 `lead-ptc`**：`team_task_list`、`team_task_get`、`list_agents` 已标记并发安全，程序内可用 `Promise.all` 并发读取。
 - **两个预置通用**：严禁使用 `wait_agent` 等成员（会阻塞并白耗 `run_code` 默认 120 秒 / 上限 600 秒预算）；派完活立刻结束回合等通知，催办用 `send_message`。
 - **两个预置通用**：官方基线与 `lead-*` 预置都给 `tool-subagent-control` 写了 `interrupt: false`（工具自身默认是 `true`）。需要硬打断时请用户先开启配置；未开启时改为发消息让成员停在安全点。

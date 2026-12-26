@@ -46,7 +46,7 @@ dsh plugin --profile <你的 profile 名> add https://github.com/xiebaiyuan/dsh-
 | 依赖自检命令 | `/lead-mode` | 怀疑缺依赖时运行 |
 | 待决策收件箱命令 | `/decide`（配合 `lead_decision_*`） | 异步查看或批复待决策项 |
 | 7 个作用域 `lead_*` 工具 | 仅挂载到 `lead-*` 根会话的 `agent.ctx.tools` | 自动挂载，缺服务时回退 |
-| Lead 根防误写守卫 | 全局 `tools.guard`（按 `isLeadRoot` 过滤） | 自动生效，只放行 `.scratch/` 台账 |
+| Lead 根防误写守卫 | 全局 `tools.guard`（按 `isLeadRoot` 过滤） | 自动生效，只放行 `.scratch/` 台账；对 `run_code` / `cua_run_code` 里的 Node 写盘做静态扫描 |
 | 常驻 Lead 指令与待决提示 | `lead-mode:role`（`order 610`）与 `lead-mode:decisions`（`order 90`） | 自动生效 |
 
 ### 一、Lead 预置（两个）
@@ -60,7 +60,7 @@ Lead 不改变工具能力，因此两个预置逐字段镜像对应的官方预
 
 persona 与官方英文基线逐字相同，不是差异项。`tool-plugin-manager` 行与 `excludedSkills`（仅 `lead-cordis`）在官方预置里本来就有，同样不算差异。
 
-- **`lead-ptc`**：PTC 形态。只有 `run_code` 能直接调用，bash、文件读写、搜索、web、todo、skill、goal、plan、compaction、subagent、office 与 `team_task_*` 都在 TypeScript 程序里通过 `tools.xxx()` 调用；`workflow` 两行沿用官方 `ptc` 的禁用配置。
+- **`lead-ptc`**：PTC 形态。仍只有 `run_code` 能直接调用；CUA 开启时（DSH `0.3.0-rc.3` 起默认开启）`cua_run_code` 作为 `tools.cua_run_code` 程序绑定出现，bash、文件读写、搜索、web、todo、skill、goal、plan、compaction、subagent、office 与 `team_task_*` 都在 TypeScript 程序里通过 `tools.xxx()` 调用；`workflow` 两行沿用官方 `ptc` 的禁用配置。
 - **`lead-cordis`**：native 创造形态。工具可直接调用，保留 `tool-cordis`、`planning` 分组与 `workflow` 行，适合修改 DSH 本体或编写插件；不包含 `ptc` 侧的 `tool-registry-ptc` 与 `tool-document`。
 
 两个预置都省略了 `skill-filesystem` 里的 `customSkillDirs`：官方表达式用 patch 文件自身的 `baseUrl` 去解析 `@deepseek-ai/dsh-agent-preset`，外部插件目录解析不到宿主包会加载抛错，因此去掉该配置（代价是 `dsh-doc` skill 不在两个预置的文件系统目录中）。
@@ -134,7 +134,7 @@ persona 与官方英文基线逐字相同，不是差异项。`tool-plugin-manag
 切换 Lead 预置后，插件只在 `lead-*` 根会话上激活以下运行时保护与控制工具（官方预置零输出、零拦截）：
 
 1. **常驻 Lead 指令（`lead-mode:role`，`order: 610`）**：466 字，只注入 `lead-*` 根会话，Team 未开时要求模型停手并指向 `/lead-mode`；`subagent`/`subagent_fork` 后代改注入 199 字 `TEAMMATE_CLOSING_SECTION`（允许直接改代码并约定 4 态四块收尾）。
-2. **Lead 根防误写守卫（`lib/guard.js`）**：在插件级 `ctx.tools.guard` 安装，执行时按 `isLeadRoot` 过滤（子代理与官方预置直接放行）。`lead-*` 根会话调用 `write`、`edit`、`str_replace_editor`、`apply_patch` 时只允许写入 `<cwd>/.scratch/`；PTC `run_code` 会先剥离 JS 注释再静态检查 Node 写盘 API，目标越界或动态路径无法验证时拦截；`bash` / `pwsh` 刻意不拦截，保留 Lead 的只读核证能力。
+2. **Lead 根防误写守卫（`lib/guard.js`）**：在插件级 `ctx.tools.guard` 安装，执行时按 `isLeadRoot` 过滤（子代理与官方预置直接放行）。`lead-*` 根会话调用 `write`、`edit`、`str_replace_editor`、`apply_patch` 时只允许写入 `<cwd>/.scratch/`；PTC `run_code` 与 CUA `cua_run_code`（DSH `0.3.0-rc.3` 起 CUA 默认开启）都会先剥离 JS 注释再静态检查 Node 写盘 API（读取 `code`，兼容旧探针 `program`；拒绝文案带实际工具名），目标越界或动态路径无法验证时拦截，只读或仅桌面观察的程序放行；`bash` / `pwsh` 刻意不拦截，保留 Lead 的只读核证能力。
 3. **7 个作用域 `lead_*` 工具（挂载到 `rootAgent.ctx.tools`）**：
 
 | 工具 | 参数与核心行为 | 边界与退化 |
@@ -175,7 +175,7 @@ persona 与官方英文基线逐字相同，不是差异项。`tool-plugin-manag
 | `@deepseek-ai/dsh-skill` | `~0.2.2-rc.5 \|\| ^0.2.3-alpha.3 \|\| ^0.3.0-rc.2` | 宿主 | skill 无法注册，启动 warning |
 | `@deepseek-ai/dsh-commands` | `~0.2.2-rc.5 \|\| ^0.2.3-alpha.3 \|\| ^0.3.0-rc.2` | 宿主 | 命令无法注册，启动 warning |
 
-`package.json` 中的 `dshTarget` 为 `0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.2`，`engines.node` 为 `>=24.9.0`。第一行的 `@deepseek-ai/dsh-experimental-agent-team-profile` 在新一代宿主已移入 `RETIRED_BUNDLES`，切勿在新宿主安装。
+`package.json` 中的 `dshTarget` 为 `0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.5`，`engines.node` 为 `>=24.9.0`，实测至 `0.3.0-rc.5`。第一行的 `@deepseek-ai/dsh-experimental-agent-team-profile` 在新一代宿主已移入 `RETIRED_BUNDLES`，切勿在新宿主安装。
 
 ## 为什么老一代安装命令要带 `@0.2.2-rc.1`
 
@@ -189,6 +189,6 @@ persona 与官方英文基线逐字相同，不是差异项。`tool-plugin-manag
 
 不带版本号安装会解析 `latest`（`0.1.5-alpha.2`），与 0.2.2 宿主完全不匹配，装完也无法挂载 Team 工具（2026-10-26 实测 `npm view @deepseek-ai/dsh-experimental-agent-team-profile version` 仍返回 `0.1.5-alpha.2`）。
 
-因此本插件的所有老宿主指引（`/lead-mode` 输出、启动 warning、`SKILL.md`）都显式钉死 `@0.2.2-rc.1`，对应老一代最后发布线的 `next` 标签（而 `package.json` 的 `dshTarget: 0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.2` 则对应新一代多宿主兼容区间）；常驻 Lead 指令（466 字）故意不塞长命令，以节省每轮常驻上下文。
+因此本插件的所有老宿主指引（`/lead-mode` 输出、启动 warning、`SKILL.md`）都显式钉死 `@0.2.2-rc.1`，对应老一代最后发布线的 `next` 标签（而 `package.json` 的 `dshTarget: 0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.5` 则对应新一代多宿主兼容区间）；常驻 Lead 指令（466 字）故意不塞长命令，以节省每轮常驻上下文。
 
 两代具体参数与并行规则见 [agent-teams.md](agent-teams.md)。
