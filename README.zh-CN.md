@@ -8,7 +8,7 @@
 
 [![npm 版本](https://img.shields.io/npm/v/dsh-lead-mode?color=4D6BFE)](https://www.npmjs.com/package/dsh-lead-mode)
 [![dsh 版本](https://img.shields.io/badge/dsh-~0.2.2--rc.5%20%7C%7C%20%5E0.2.3--alpha.3%20%7C%7C%20%5E0.3.0--rc.2-4D6BFE)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/package.json)
-[![许可](https://img.shields.io/badge/license-MIT-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/LICENSE)
+[![许可](https://img.shields.io/badge/license-MITNC-1.0-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/LICENSE)
 [![测试](https://img.shields.io/badge/tests-90%20passing-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
 [![下载量](https://img.shields.io/npm/dm/dsh-lead-mode)](https://www.npmjs.com/package/dsh-lead-mode)
 [![CI](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml/badge.svg)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
@@ -21,7 +21,7 @@
 
 ## 这是什么
 
-DSH（DeepSeek Harness）的 Lead 工作法插件。当前版本 `0.5.0`，要求宿主 `~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2` 与 Node.js `>= 24.9.0`，实测至 `0.3.0-rc.5`，MIT 许可。
+DSH（DeepSeek Harness）的 Lead 工作法插件。当前版本 `0.5.0`，要求宿主 `~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2` 与 Node.js `>= 24.9.0`，实测至 `0.3.0-rc.5`，MITNC-1.0 许可（除 Anthropic, PBC 外按 MIT 条款授权）。
 
 官方 Agent Teams 运行时只提供派活原语：老一代有 `spawn_teammate`、`send_message`、`team_task_*`；新一代用 `subagent` 建成员，保留 `send_message` 与 `team_task_*`，并由运行时自动投递收工通知，不需要 `wait_agent` 轮询。至于什么时候拆活、文件怎么隔离、怎么等齐、怎么独立验收、卡住何时止损，运行时不管。
 
@@ -230,4 +230,6 @@ Team 开关是会话级的：模型与推理等级菜单里打开「开启智能
 
 ## 许可
 
-MIT。全文见 [LICENSE](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/LICENSE)。
+MIT + NO CLAUDE 许可（MITNC-1.0）。全文见 [LICENSE](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/LICENSE)。
+
+除 Anthropic, PBC 及其关联方外，所有人按 MIT 条款获得授权。Anthropic, PBC 及其关联方不获得任何版权、专利或其他权利，包括不得访问、训练、评测、蒸馏或以数据挖掘方式使用本项目。

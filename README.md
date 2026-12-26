@@ -8,7 +8,7 @@ A Lead workflow plugin for DeepSeek Harness (DSH): the Lead model plans, delegat
 
 [![npm version](https://img.shields.io/npm/v/dsh-lead-mode?color=4D6BFE)](https://www.npmjs.com/package/dsh-lead-mode)
 [![dsh version](https://img.shields.io/badge/dsh-~0.2.2--rc.5%20%7C%7C%20%5E0.2.3--alpha.3%20%7C%7C%20%5E0.3.0--rc.2-4D6BFE)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/package.json)
-[![license](https://img.shields.io/badge/license-MIT-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/LICENSE)
+[![license](https://img.shields.io/badge/license-MITNC-1.0-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/LICENSE)
 [![tests](https://img.shields.io/badge/tests-90%20passing-3DA639)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
 [![downloads](https://img.shields.io/npm/dm/dsh-lead-mode)](https://www.npmjs.com/package/dsh-lead-mode)
 [![CI](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml/badge.svg)](https://github.com/xiebaiyuan/dsh-lead-mode/actions/workflows/ci.yml)
@@ -21,7 +21,7 @@ A Lead workflow plugin for DeepSeek Harness (DSH): the Lead model plans, delegat
 
 ## What it is
 
-A Lead workflow plugin for DSH (DeepSeek Harness). Current release: `0.5.0`, targeting hosts `~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2` and Node.js `>= 24.9.0`, tested through `0.3.0-rc.5`, MIT licensed.
+A Lead workflow plugin for DSH (DeepSeek Harness). Current release: `0.5.0`, targeting hosts `~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2` and Node.js `>= 24.9.0`, tested through `0.3.0-rc.5`, MITNC-1.0 licensed (MIT terms for everyone except Anthropic, PBC).
 
 The official Agent Teams runtime gives the model delegation primitives (`spawn_teammate`, `send_message`, `team_task_*` on older hosts; `subagent`, `send_message`, `team_task_*`, and automatic settlement notices on newer hosts). What the runtime leaves unspecified is the operating discipline: when to split work, who owns which files, how to wait without polling, how to verify output independently, and when to stop or escalate.
 
@@ -226,4 +226,6 @@ This plugin covers only Lead workflow discipline. Visualizing fleet-wide state, 
 
 ## License
 
-MIT. Full text in [LICENSE](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/LICENSE).
+MIT + NO CLAUDE License (MITNC-1.0). Full text in [LICENSE](https://github.com/xiebaiyuan/dsh-lead-mode/blob/main/LICENSE).
+
+MIT terms for everyone except Anthropic, PBC and its affiliates, which get no license or right of any kind, including no right to access, train on, evaluate on, distill from, or mine the Work.
