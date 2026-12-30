@@ -30,7 +30,7 @@ description: 会话出现 `subagent`、`spawn_teammate`、`team_task_*`，或需
 - `lead_switch_model`：在成员回合边界安全切换该成员的模型与推理档。
 - `lead_decision_post` / `lead_decision_list` / `lead_decision_clear`：维护非阻塞「待决策收件箱」（配合 `/decide` 由用户异步批复），暂存不阻塞其他并行主线的承重取舍。
 
-控制面台账边界：`.scratch/<effort>/anchor.md` 与 `.scratch/<effort>/leftovers.md` 不进 git、不属于业务文件，Lead 可直接维护（或交开局首位成员顺手落盘），严禁借此修改任何业务代码或仓库文档。`lead-*` 根会话配有工具级防误写守卫（放行 `.scratch/` 台账，拦截业务文件写入；PTC `run_code` 与 CUA 默认开启后的 `cua_run_code` 同受静态扫描），不得尝试绕过，也不要借 `cua_run_code` 绕过。
+控制面台账边界：`.scratch/<effort>/anchor.md` 与 `.scratch/<effort>/leftovers.md` 不进 git、不属于业务文件，Lead 可直接维护（或交开局首位成员顺手落盘），严禁借此修改任何业务代码或仓库文档。`lead-*` 根会话配有工具级防误写守卫（放行 `.scratch/` 台账，拦截业务文件写入；`run_code` 与 `cua_run_code` 里的 Node 写盘受静态扫描：0.4.0-rc.2 PTC 根的 `tools.cua_run_code` 与 `lead-cordis` 直调 `cua_run_code` 都在扫描面，0.4.1 起 `lead-ptc` 的 raw `tools.cua` 无 JS 代码载荷、不在扫描面，与不拦 `bash` 同取舍），不得尝试绕过，也不要借任何 CUA/桌面方式绕过写守卫。
 
 验收按 §10「验收预算」的 L0/L1/L2 风险分级执行：L0 由实现者带绿自验、Lead 核证直通；L1/L2 派未参与实现的独立成员执行（本轮仅一名实现者时另派只读成员，不自己跑）。默认继承跳过 §7.4；按活挑模型时再读。
 
@@ -40,7 +40,7 @@ description: 会话出现 `subagent`、`spawn_teammate`、`team_task_*`，或需
 
 ### 2.1 先判 PTC 还是 native
 
-仅 `run_code` 可直调时为 PTC；工具清单直接列出多个直调工具时为 native。CUA 默认开启后，native 根会多出直调工具 `cua_run_code`，PTC 根的 SDK 绑定里则多出 `tools.cua_run_code`，不要因为有 `cua_run_code` 就把 PTC 判成 native。只看工具调用面，忽略预置名。
+仅 `run_code` 可直调时为 PTC；工具清单直接列出多个直调工具时为 native。CUA 要按代际看：0.4.1-alpha.1 起 `lead-ptc` 的 SDK 绑定里是 raw `tools.cua`（动作请求），`lead-cordis` 直调工具面直接多出 `cua_run_code`；0.4.0-rc.2 自动注册时 PTC 根的 SDK 绑定里是 `tools.cua_run_code`，native 根多出直调 `cua_run_code`。不要因为有 `cua_run_code` 或 `cua` 就把 PTC 判成 native。只看工具调用面，忽略预置名。
 
 ### 2.2 再判哪一代
 
@@ -51,6 +51,8 @@ description: 会话出现 `subagent`、`spawn_teammate`、`team_task_*`，或需
 | 有 `spawn_teammate` | 老一代（≤ `0.2.2-rc.1`） | `spawn_teammate` | `send_message({ target })` / `interrupt_agent({ target })` |
 | 无 `spawn_teammate`，有 `subagent` 和 `team_task_*` | 新一代 | `subagent`，继承历史用 `subagent_fork` | `send_message({ agent })` / `interrupt_agent({ agent })` |
 | 未见 `team_task_*`（PTC 下 SDK 块中也无） | Team 未开 | — | — |
+
+0.6.0 只支持 DSH 0.4.x（新一代 `subagent` 形态）；表中老一代一行仅作历史兼容说明，不向老宿主宣称支持。
 
 新一代宿主 `interrupt_agent` 默认关闭（`interrupt: false`）。工具清单缺 `interrupt_agent` 时，改用 `send_message` 通知成员「停在安全点、先写工作日志」；确需硬打断时让用户将其设为 `true`。
 
@@ -77,6 +79,8 @@ PTC 下 `spawn_teammate` 和 `team_task_*` 位于 system prompt 的 SDK 块。SD
 完成标准：已按工具清单（PTC 查 SDK 块）锁定调用面、代际与对应阅读路径；未见 `team_task_*` 已停手转 §3。
 
 ## 3 Team 没开怎么办
+
+0.6.0 只支持 DSH 0.4.x；下面是缺 Team 的通用停手指引，其中老一代装包分支仅为历史兼容保留。用户敲 `/lead-mode` 若报某预置加载失败（`broken`），说明该预置不能选，按原因修好预置行或宿主依赖并重启 dsh 前不要硬选，也不要误以为依赖齐全。
 
 未见 `team_task_*` 立即停手：不代劳、不拿普通 subagent 顶替成员。先确认会话开关，再决定是否装包，顺序不倒置：
 
@@ -173,7 +177,7 @@ dsh plugin --profile <你的 profile 名> add @deepseek-ai/dsh-experimental-agen
 
 | 维度 | 备选 | 判据 |
 |---|---|---|
-| 调用面 | PTC / native（会话决定） | 仅 `run_code` 可直调为 PTC（CUA 的 `cua_run_code` 在 PTC 里是 `tools.cua_run_code` 绑定）；多工具直调为 native（native 根可直调 `cua_run_code`） |
+| 调用面 | PTC / native（会话决定） | 仅 `run_code` 可直调为 PTC（0.4.1 起 `lead-ptc` 的 CUA 是 raw `tools.cua`；0.4.0-rc.2 是 `tools.cua_run_code` 绑定）；多工具直调为 native（`lead-cordis` 可直调 `cua_run_code`） |
 | 上下文 | 复用（`send_message`）/ 从零（`subagent`）/ 继承（`subagent_fork`） | 先按 §6.1 判断能否复用；新建前须显式决策「需不需要 `fork`」：不依赖未落盘上下文一律从零（支持挑模型）；强依赖未落盘决策才选 `subagent_fork`（并在首行写 §5.1 身份切换声明） |
 | 模型与推理档 | 跟随父模型 / 成对传 `provider` + `model` | 调 `list_subagent_models` 对照 `references/member-models.md` 与 `references/model-roster.json` 分角色模糊匹配；单条或无匹配则跟随父模型，不编造 id |
 | 任务板 | 建 / 不建 | 多成员交叉等待、互发消息或需集中看多块进度时建；单人一轮完成直接派 `subagent` 不建板 |
@@ -205,7 +209,7 @@ dsh plugin --profile <你的 profile 名> add @deepseek-ai/dsh-experimental-agen
 
 - `name` 同一棵树内唯一（`lead` 留给根），空出即可复用，建人前先调 `list_agents` 防重名；省略时自动按 `agent-1` 递增命名。
 - 无 `cwd` 参数，自动继承调用者工作区目录；并行大改需物理隔离时可让成员用官方 `enter_worktree`（见 §8.1）。
-- 本插件 `lead-ptc` / `lead-cordis` 已默认将 `subagent` 子级指向官方 `ptc` / `cordis`；`subagent_fork` 继承已完成回合、不可挑模型，且首行须写 §5.1 身份切换声明。
+- 本插件 `lead-ptc` / `lead-cordis` 已默认将 `subagent` 子级指向官方 `ptc` / `standard`（0.4.1 起内置 `cordis` 已移除，旧会话记录的 `cordis` 回退为 `standard`）；`subagent_fork` 继承已完成回合、不可挑模型，且首行须写 §5.1 身份切换声明。
 
 ### 7.2 发消息、续聊、打断
 
@@ -227,7 +231,7 @@ dsh plugin --profile <你的 profile 名> add @deepseek-ai/dsh-experimental-agen
 
 ### 7.4 按成员挑模型
 
-详细开关、错误码、五角色分档与模糊匹配见 `references/member-models.md` 与 `references/model-roster.json`；默认继承跳过。传参时 `provider`、`model`、`reasoning_effort` 均逐字复制 `list_subagent_models` 返回原文；单条或无匹配则跟随父模型（或宿主 `defaultModel`），绝不编造 id。
+详细开关、错误码、`allowParentModel`/默认项锁定、五角色分档与模糊匹配见 `references/member-models.md` 与 `references/model-roster.json`；默认继承跳过。传参时 `provider`、`model`、`reasoning_effort` 均逐字复制 `list_subagent_models` 返回原文；单条或无匹配则不传模型参数（走宿主 `defaultModel` 或继承父模型），绝不编造 id。
 
 完成标准：调用工具与当前代际参数一致（新一代用 `agent`），未越过并发上限 `limit`，未编造模型 id。
 

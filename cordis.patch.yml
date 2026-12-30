@@ -1,6 +1,8 @@
-# dsh-lead-mode bundle patch (targeting dsh ~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2)
+# dsh-lead-mode bundle patch (targeting dsh ^0.4.0-rc.2 || ^0.4.1-alpha.1)
 #
-# Compatible with DSH 0.2.2-rc.5, 0.2.3-alpha.3+ and 0.3.0-rc.2+; preset rows verified through 0.3.0-rc.5.
+# Compatible with DSH 0.4.0-rc.2 and 0.4.1-alpha.1 (row set verified against
+# 0.4.1-alpha.1 web-app presets; tool-cua is gated so 0.4.0-rc.2 still loads).
+# DSH 0.3.x is no longer supported.
 #
 # Three inserts.
 #
@@ -12,27 +14,48 @@
 #    `lead-mode:role` system-prompt section (`order: 610`) so root agents in
 #    Lead presets receive Lead discipline while descendants (such as
 #    `subagent_fork`) receive only the teammate closing contract. Official presets
-#    (`standard`, `ptc`, `cordis`) are never touched.
+#    (`standard`, `ptc`, `chat`, `minimal`, ...) are never touched.
 # 2. `preset-lead-ptc` — the Lead preset for PTC sessions. Its `config.plugins`
-#    mirrors the official `ptc` preset row for row (keeping the official English
-#    `persona` baseline so forked/spawned descendants never inherit Lead's
-#    "do not write code" rule from a static persona), with three documented
-#    differences:
-#    - `skill-filesystem` omits `customSkillDirs` (which relies on `baseUrl` to
-#      resolve `@deepseek-ai/dsh-agent-preset/package.json` and throws from an
-#      external plugin package).
-#    - `delegation` → `tool-subagent.config` adds `agentPreset: ptc`, so spawned
-#      members run cleanly on the official `ptc` preset.
-#    - Dual-version conditional rows (`disabled: !!js`) select the installed host
-#      package for the two renamed pairs between 0.2.2-rc.5 and 0.2.3-alpha.2+:
-#      `tool-registry-ptc` / `tool-executor-ptc` and `tool-document` / `tool-office`.
-# 3. `preset-lead-cordis` — the Lead preset for creator work (mirroring the
-#    official `cordis` preset, compatible with 0.2.2-rc.5, 0.2.3-alpha.3+ and 0.3.0-rc.2+).
-#    Keeps the official English `persona` baseline, omits `customSkillDirs` on
-#    `skill-filesystem` for the same `baseUrl` reason, and sets
-#    `agentPreset: cordis` on `tool-subagent`.
+#    mirrors the official 0.4.1-alpha.1 `ptc` preset row for row (29 rows,
+#    keeping the official English `persona` baseline so forked/spawned
+#    descendants never inherit Lead's "do not write code" rule from a static
+#    persona), with four documented differences:
+#    - `skill-filesystem` omits the whole `config` (`customSkillDirs` relies on
+#      `baseUrl` to resolve `@deepseek-ai/dsh-agent-preset/package.json` and
+#      throws from an external plugin package).
+#    - `tool-subagent.config` adds `agentPreset: ptc`, so spawned members run
+#      cleanly on the official `ptc` preset.
+#    - `tool-cua` keeps `exposedTool: cua` with a package-existence
+#      `disabled: !!js`: enabled on 0.4.1-alpha.1 (where CUA is preset opt-in),
+#      disabled on 0.4.0-rc.2 (the package is absent; automatic registration still
+#      provides CUA there). A 0.4.1-alpha.1 PTC root reaches it as `tools.cua`.
+#    - `tool-plugin-market` stays `disabled: true`: the Lead root does not get the
+#      plugin-market tool. This deliberately matches the 0.4.0-rc.2 official ptc
+#      row rather than 0.4.1-alpha.1's profileContext condition.
+# 3. `preset-lead-cordis` — the Lead preset for the 0.4.x traditional mode
+#    (formerly creator/standard) tool surface. It keeps the custom loader id
+#    `preset-lead-cordis`, config id `lead-cordis` and display name `Lead · 创造`
+#    for session continuity, and mirrors the official 0.4.1-alpha.1 `standard`
+#    preset row for row (28 rows), with three documented differences:
+#    - `skill-filesystem` omits the whole `config` for the same `baseUrl` reason.
+#    - `tool-subagent.config` adds `agentPreset: standard`, so spawned members
+#      run on the official traditional preset on both 0.4.0-rc.2 and 0.4.1-alpha.1
+#      (0.4.1-alpha.1 removed the built-in `cordis` preset).
+#    - `tool-cua` keeps `exposedTool: cua_run_code` with a package-existence
+#      `disabled: !!js`: enabled on 0.4.1-alpha.1, disabled on 0.4.0-rc.2 where
+#      CUA is auto-registered. The native root calls `cua_run_code` directly.
+#    Unlike the official `standard` preset it intentionally omits
+#    `availability: legacy`, so the custom Lead preset stays visible by default.
 #
-# This plugin does NOT mount the Team runtime. On DSH ~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2,
+# Both presets drop the old `delegation` group shell and the removed
+# `workflow-ptc` / `tool-workflow` rows; `tool-subagent-control`,
+# `tool-subagent` and `tool-subagent-fork` are top-level rows. Old
+# `tool-executor-ptc` / `tool-office` rows are gone because 0.4.x ships none of
+# those packages, and `tool-registry-ptc` / `tool-document` are unconditional
+# because 0.4.x ships both. No `executionMode`, `scriptPersistence` or
+# `replScoped` keys are written.
+#
+# This plugin does NOT mount the Team runtime. On DSH ^0.4.0-rc.2 || ^0.4.1-alpha.1,
 # Team tools ship with the base bundle and teammates are `subagent`s; selecting
 # `lead-ptc` or `lead-cordis` automatically enables Team for that root session.
 
@@ -44,15 +67,17 @@
       config:
         id: lead-ptc
         name: Lead · PTC
-        description: 只决策、拆活、派活、验收。PTC 会话（仅 run_code 可直调）；选本预置自动开启官方 Team，成员自动使用官方 ptc 预置。
-        # 官方 order：standard 1 / chat 2 / ptc 3 / minimal 4 / cordis 5。
-        # Lead 两个预设置底，且互不撞号。
+        description: 只决策、拆活、派活、验收。PTC 会话（仅 run_code 可直调；0.4.1 CUA 经 tools.cua）；选本预置自动开启官方 Team，成员自动使用官方 ptc 预置。
+        # 官方 0.4.1 order：ptc 1 / chat 2 / standard 3（legacy）/ minimal 4；
+        # 0.4.0-rc.2 还有 cordis 5。Lead 两个预设置底，互不撞号。
         order: 6
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: You are a coding agent powered by the {{model}} model.
+          - id: progress-updates
+            name: '@deepseek-ai/dsh-progress-updates'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -73,13 +98,20 @@
               sampleOverCapGlobResults: false
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-cua
+            name: '@deepseek-ai/dsh-tool-cua'
+            # 0.4.1 CUA 走预置 opt-in：包存在才启用，PTC 根在 SDK 里用 tools.cua；
+            # 0.4.0-rc.2 没有该包，禁用后仍由旧自动注册提供 CUA。
+            config:
+              exposedTool: cua
+            disabled: !!js "!(ctx.get('pluginPackages')?.packageOf('@deepseek-ai/dsh-tool-cua', ctx.baseUrl) ?? (() => { try { process.getBuiltinModule('node:module').createRequire(ctx.baseUrl).resolve('@deepseek-ai/dsh-tool-cua/package.json'); return true } catch { return false } })())"
           - id: tool-schedule
             name: '@deepseek-ai/dsh-tool-schedule'
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
-            # 官方 ptc 预置这一行带有 customSkillDirs，用 patch 文件的 baseUrl
-            # 解析 @deepseek-ai/dsh-agent-preset/package.json；从本外部插件包位置
-            # 解析不到宿主包，照抄会在加载时抛错，所以不带。
+            # 官方这一行带 customSkillDirs，用 patch 文件的 baseUrl 解析
+            # @deepseek-ai/dsh-agent-preset/package.json；从本外部插件包位置
+            # 解析不到宿主包，照抄会在加载时抛错，所以整段 config 不带。
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: command-goal
@@ -124,37 +156,24 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
-          - id: delegation
-            name: cordis:group
-            group: true
-            isolate:
-              workflowEngine: true
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
-              - id: tool-subagent-control
-                name: '@deepseek-ai/dsh-tool-subagent-control'
-                config:
-                  interrupt: false
-              - id: tool-subagent
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: spawn
-                  toolName: subagent
-                  modelSelection: true
-                  modelDiscovery: true
-                  agentPreset: ptc
-              - id: tool-subagent-fork
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: fork
-                  toolName: subagent_fork
-              - id: workflow-ptc
-                name: '@deepseek-ai/dsh-workflow-ptc'
-                disabled: true
-                config:
-                  provider: spawn
-              - id: tool-workflow
-                name: '@deepseek-ai/dsh-tool-workflow'
-                disabled: true
+              interrupt: false
+          - id: tool-subagent
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent
+              modelSelection: true
+              modelDiscovery: true
+              # 只多这一行：spawn 成员直接跑官方 ptc 预置。
+              agentPreset: ptc
+          - id: tool-subagent-fork
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: fork
+              toolName: subagent_fork
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           - id: tool-todo
@@ -168,25 +187,20 @@
               searchTimeoutMs: 60000
           - id: tool-registry-ptc
             name: '@deepseek-ai/dsh-tool-registry-ptc'
-            disabled: !!js "!(ctx.get('pluginPackages')?.packageOf('@deepseek-ai/dsh-tool-registry-ptc', ctx.baseUrl) ?? (() => { try { process.getBuiltinModule('node:module').createRequire(ctx.baseUrl).resolve('@deepseek-ai/dsh-tool-registry-ptc/package.json'); return true } catch { return false } })())"
-          - id: tool-executor-ptc
-            name: '@deepseek-ai/dsh-tool-executor-ptc'
-            disabled: !!js "!(ctx.get('pluginPackages')?.packageOf('@deepseek-ai/dsh-tool-executor-ptc', ctx.baseUrl) ?? (() => { try { process.getBuiltinModule('node:module').createRequire(ctx.baseUrl).resolve('@deepseek-ai/dsh-tool-executor-ptc/package.json'); return true } catch { return false } })())"
+          - id: tool-cordis
+            name: '@deepseek-ai/dsh-tool-cordis'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
           - id: tool-document
             name: '@deepseek-ai/dsh-tool-document'
-            disabled: !!js "!(ctx.get('pluginPackages')?.packageOf('@deepseek-ai/dsh-tool-document', ctx.baseUrl) ?? (() => { try { process.getBuiltinModule('node:module').createRequire(ctx.baseUrl).resolve('@deepseek-ai/dsh-tool-document/package.json'); return true } catch { return false } })())"
-          - id: tool-office
-            name: '@deepseek-ai/dsh-tool-office'
-            disabled: !!js "!(ctx.get('pluginPackages')?.packageOf('@deepseek-ai/dsh-tool-office', ctx.baseUrl) ?? (() => { try { process.getBuiltinModule('node:module').createRequire(ctx.baseUrl).resolve('@deepseek-ai/dsh-tool-office/package.json'); return true } catch { return false } })())"
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: !!js "!ctx.get('profileContext')"
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
+            # 有意偏离 0.4.1 官方 ptc（那里是 profileContext 条件）：对齐
+            # 0.4.0-rc.2 官方与既有产品取舍，Lead 根不给插件市场工具。
             disabled: true
-
 
 - insert:
     - id: preset-lead-cordis
@@ -194,16 +208,17 @@
       config:
         id: lead-cordis
         name: Lead · 创造
-        description: 只决策、拆活、派活、验收。native 创造会话；选本预置自动开启官方 Team，成员自动使用官方 cordis 预置。
+        description: 只决策、拆活、派活、验收。基于 0.4 传统模式（原创造/标准）工具面；0.4.1 CUA 经直调 cua_run_code；选本预置自动开启官方 Team，成员自动使用官方 standard 预置。
+        # 官方 0.4.1 order：ptc 1 / chat 2 / standard 3（legacy）/ minimal 4。
+        # 保留自定义 loader/config id 与显示名；不写 availability，默认可见。
         order: 7
         plugins:
-          # The dsh-doc skill owns plugin implementation and authorization guidance.
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: >-
-                You are a coding agent powered by the {{model}} model.
-                You help the user customize DeepSeek Harness itself.
+              prefix: You are a coding agent powered by the {{model}} model.
+          - id: progress-updates
+            name: '@deepseek-ai/dsh-progress-updates'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -224,8 +239,22 @@
               sampleOverCapGlobResults: false
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-cua
+            name: '@deepseek-ai/dsh-tool-cua'
+            # 0.4.1 CUA 走预置 opt-in：包存在才启用，native 根直调 cua_run_code；
+            # 0.4.0-rc.2 没有该包，禁用后仍由旧自动注册提供 CUA。
+            config:
+              exposedTool: cua_run_code
+            disabled: !!js "!(ctx.get('pluginPackages')?.packageOf('@deepseek-ai/dsh-tool-cua', ctx.baseUrl) ?? (() => { try { process.getBuiltinModule('node:module').createRequire(ctx.baseUrl).resolve('@deepseek-ai/dsh-tool-cua/package.json'); return true } catch { return false } })())"
           - id: tool-schedule
             name: '@deepseek-ai/dsh-tool-schedule'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            # 官方这一行带 customSkillDirs，用 patch 文件的 baseUrl 解析
+            # @deepseek-ai/dsh-agent-preset/package.json；从本外部插件包位置
+            # 解析不到宿主包，照抄会在加载时抛错，所以整段 config 不带。
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
           - id: command-goal
             name: '@deepseek-ai/dsh-command-goal'
           - id: tool-goal
@@ -268,35 +297,24 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
-          - id: delegation
-            name: cordis:group
-            group: true
-            isolate:
-              workflowEngine: true
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
-              - id: tool-subagent-control
-                name: '@deepseek-ai/dsh-tool-subagent-control'
-                config:
-                  interrupt: false
-              - id: tool-subagent
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: spawn
-                  toolName: subagent
-                  modelSelection: true
-                  modelDiscovery: true
-                  agentPreset: cordis
-              - id: tool-subagent-fork
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: fork
-                  toolName: subagent_fork
-              - id: workflow-ptc
-                name: '@deepseek-ai/dsh-workflow-ptc'
-                config:
-                  provider: spawn
-              - id: tool-workflow
-                name: '@deepseek-ai/dsh-tool-workflow'
+              interrupt: false
+          - id: tool-subagent
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent
+              modelSelection: true
+              modelDiscovery: true
+              # 只多这一行：spawn 成员直接跑官方 standard 预置（0.4.1 起内置 cordis 已移除）。
+              agentPreset: standard
+          - id: tool-subagent-fork
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: fork
+              toolName: subagent_fork
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           - id: tool-todo
@@ -310,21 +328,13 @@
               searchTimeoutMs: 60000
           - id: tool-cordis
             name: '@deepseek-ai/dsh-tool-cordis'
-          - id: skill-filesystem
-            name: '@deepseek-ai/dsh-skill-filesystem'
-            # 官方 cordis 预置这一行还带 customSkillDirs，指向
-            # @deepseek-ai/dsh-agent-preset 包里的 dsh-doc skill。那条 !!js 用
-            # patch 文件的 baseUrl 解析，官方预置的 baseUrl 在 app.asar 里；
-            # 从本插件包的位置解析不到宿主包，照抄会在加载时抛错，所以不带。
-          - id: tool-skill
-            name: '@deepseek-ai/dsh-tool-skill'
-            config:
-              excludedSkills: [official-plugins, personalized-pages]
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: !!js "!ctx.get('profileContext')"
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
-            disabled: !!js "!ctx.get('profileContext')"
+            disabled: true

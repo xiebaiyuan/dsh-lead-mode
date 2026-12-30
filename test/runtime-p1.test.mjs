@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import {
+  PROGRAM_WRITE_TOOLS,
   createLeadWriteGuard,
   extractPatchPaths,
   inspectRunCodeWrite,
@@ -34,7 +35,7 @@ after(() => {
 })
 
 /**
- * Verify a tool definition conforms to DSH `assertToolDefinition` (0.2.3-alpha.3+ and 0.2.2-rc.5).
+ * Verify a tool definition conforms to DSH `assertToolDefinition` (0.4.x).
  *
  * @param {any} tool
  */
@@ -321,6 +322,29 @@ describe('lib/guard.js — Lead 根会话写守卫', () => {
         undefined,
       )
     }
+  })
+
+  it('raw cua（0.4.1 lead-ptc 的 tools.cua）不带 JS 程序载荷，不在静态扫描面，直接放行', () => {
+    // 0.4.1+ lead-ptc 用 exposedTool: cua：PTC SDK 里是 tools.cua 的桌面请求对象，
+    // 不是 { code, description } 程序，因此 guard 不按 Node 写盘规则拦它。
+    assert.equal(
+      guard({
+        name: 'cua',
+        agent: leadAgent,
+        arguments: { action: 'click', x: 10, y: 20 },
+      }),
+      undefined,
+    )
+    assert.equal(
+      guard({
+        name: 'cua',
+        agent: leadAgent,
+        arguments: { request: { action: 'getState' } },
+      }),
+      undefined,
+    )
+    assert.ok(!PROGRAM_WRITE_TOOLS.has('cua'), 'PROGRAM_WRITE_TOOLS 只含 run_code 与 cua_run_code，不含 raw cua')
+    assert.ok(PROGRAM_WRITE_TOOLS.has('run_code') && PROGRAM_WRITE_TOOLS.has('cua_run_code'), 'run_code 与 cua_run_code 仍受静态扫描')
   })
 
   it('installLeadWriteGuard 通过 ctx.inject(["tools"]) 注册到 tools.guard', () => {

@@ -803,6 +803,79 @@ test('agentPresets 服务不在时 handler 不抛异常', async () => {
   assert.ok(result.text.includes('查不到'), 'agentPresets 不在时报告查不到')
 })
 
+test('/lead-mode 预置加载失败（broken）时返回 error，报出原因且不误报依赖齐', async () => {
+  const plugin = await loadPlugin()
+  const { ctx, registered } = makeCtx({
+    services: {
+      skills: {},
+      commands: {},
+      agentTeams: {},
+      agentPresets: {
+        list: async () => [
+          { id: 'lead-ptc' },
+          {
+            id: 'lead-cordis',
+            broken: '@deepseek-ai/dsh-workflow-ptc: cannot find package\nsecond diagnostic line',
+          },
+        ],
+      },
+    },
+  })
+
+  plugin.apply(ctx)
+  const result = await registered.commands[0].handler(ctx)
+
+  assert.equal(result.kind, 'error', 'broken 预置必须让 /lead-mode 返回 error')
+  assert.ok(result.text.includes('lead-ptc 预置：已注册'), '健康的预置仍报已注册')
+  assert.ok(
+    result.text.includes('lead-cordis 预置：加载失败（@deepseek-ai/dsh-workflow-ptc: cannot find package）'),
+    '加载失败的状态行必须带首行原因',
+  )
+  assert.ok(!result.text.includes('second diagnostic line'), '多行诊断只展示首个非空行')
+  assert.ok(
+    result.text.includes('lead-cordis 预置加载失败，不能选它'),
+    '底部要点名加载失败的预置并说明不能选它',
+  )
+  assert.ok(result.text.includes('修好预置行或宿主依赖后重启 dsh'), '底部要给出修复动作')
+  assert.ok(!result.text.includes('依赖齐了'), '加载失败不得误报依赖齐全')
+  assert.ok(!/lead-cordis 预置：.*已注册/.test(result.text), '加载失败的预置不得报已注册')
+})
+
+test('/lead-mode broken 摘要取首个非空行并在 160 字截断；两个都 broken 时点名两个', async () => {
+  const plugin = await loadPlugin()
+  const longReason = 'A'.repeat(200)
+  const { ctx, registered } = makeCtx({
+    services: {
+      skills: {},
+      commands: {},
+      agentTeams: {},
+      agentPresets: {
+        list: async () => [
+          { id: 'lead-ptc', broken: `\n   \n  ${longReason}\nsecond line` },
+          { id: 'lead-cordis', broken: 'another failure' },
+        ],
+      },
+    },
+  })
+
+  plugin.apply(ctx)
+  const result = await registered.commands[0].handler(ctx)
+
+  assert.equal(result.kind, 'error')
+  assert.ok(
+    result.text.includes(`lead-ptc 预置：加载失败（${'A'.repeat(160)}…）`),
+    '首个非空行超 160 字时截断加 …',
+  )
+  assert.ok(!result.text.includes('A'.repeat(161)), '摘要不得超过 160 字')
+  assert.ok(!result.text.includes('second line'), '第二个非空行不进入摘要')
+  assert.ok(result.text.includes('lead-cordis 预置：加载失败（another failure）'))
+  assert.ok(
+    result.text.includes('lead-ptc、lead-cordis 预置加载失败，不能选它'),
+    '两个都失败时底部要点名两个',
+  )
+  assert.ok(!result.text.includes('依赖齐了'), '两个都失败不得误报依赖齐全')
+})
+
 test('注册的 command 包含 lead-mode 与 decide，skills 里也带 lead-mode', async () => {
   const plugin = await loadPlugin()
   const { ctx, registered } = makeCtx({
@@ -1609,8 +1682,7 @@ test('lead-mode、long-horizon.md 与 GLOSSARY.md 锁定决策前先陈述与锚
 })
 
 // ---------------------------------------------------------------------------
-// 0.3.0 DSH 0.2.3-alpha.3 融合测试锁：
-// 自动开 Team、lead-mode:role 按预设与根/子分流、元数据与 alpha skill 口径。
+// 0.4.x 融合测试锁：自动开 Team、lead-mode:role 按预设与根/子分流、元数据与 skill 口径。
 // ---------------------------------------------------------------------------
 
 test('选 lead-ptc / lead-cordis 创建根会话或空白切入时自动开启官方 Team，官方预设与子代理不触发', async () => {
@@ -1737,12 +1809,12 @@ test('systemPrompt.section(lead-mode:role) 仅在 lead-* 预设下生效，并�
   assert.equal(erroredLineageText, plugin.TEAMMATE_CLOSING_SECTION, '血缘查询抛错时保守降级为成员契约')
 })
 
-test('package.json、locale 与 icon 元数据满足三版本（0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.5）契约', async () => {
+test('package.json、locale 与 icon 元数据满足 0.6.0 双宿主（^0.4.0-rc.2 || ^0.4.1-alpha.1）契约', async () => {
   const pkg = JSON.parse(await readFile(resolve(repoRoot, 'package.json'), 'utf8'))
-  assert.match(pkg.version, /^0\.\d+\.\d+$/)
-  assert.equal(pkg.engines?.dsh, '~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2')
+  assert.equal(pkg.version, '0.6.0')
+  assert.equal(pkg.engines?.dsh, '^0.4.0-rc.2 || ^0.4.1-alpha.1')
   assert.equal(pkg.engines?.node, '>=24.9.0')
-  assert.equal(pkg.dshTarget, '0.2.2-rc.5 || 0.2.3-alpha.3 || 0.3.0-rc.5')
+  assert.equal(pkg.dshTarget, '0.4.0-rc.2 || 0.4.1-alpha.1')
   for (const peer of [
     '@deepseek-ai/dsh',
     '@deepseek-ai/dsh-agent-preset-registry',
@@ -1751,8 +1823,8 @@ test('package.json、locale 与 icon 元数据满足三版本（0.2.2-rc.5 || 0.
   ]) {
     assert.equal(
       pkg.peerDependencies?.[peer],
-      '~0.2.2-rc.5 || ^0.2.3-alpha.3 || ^0.3.0-rc.2',
-      `peerDependencies.${peer} 必须声明三版本范围`,
+      '^0.4.0-rc.2 || ^0.4.1-alpha.1',
+      `peerDependencies.${peer} 必须声明 0.4 双宿主范围`,
     )
   }
   assert.equal(pkg.exports?.['./locale/*.json'], './locale/*.json')
@@ -1767,18 +1839,45 @@ test('package.json、locale 与 icon 元数据满足三版本（0.2.2-rc.5 || 0.
   assert.ok(iconBytes.length > 0 && iconBytes.length < 256 * 1024, 'icon.svg 必须存在且小于 256 KiB')
 })
 
-test('skills 文案与参考已对齐 0.2.3-alpha.3 实测语义', async () => {
+test('skills 文案与参考已对齐 0.4.x 实测语义（0.4.0-rc.2 / 0.4.1-alpha.1）', async () => {
   const ptcCalls = await readFile(resolve(repoRoot, 'skills/lead-mode/references/ptc-calls.md'), 'utf8')
   assert.ok(ptcCalls.includes('scoped-repl'), 'ptc-calls.md 须说明 scoped-repl')
   assert.ok(!/return await tools\./.test(ptcCalls), 'ptc-calls.md 不得再写顶层 return await')
+  assert.ok(ptcCalls.includes('tools.cua'), 'ptc-calls.md 须说明 0.4.1 raw tools.cua 形态')
+  assert.ok(ptcCalls.includes('tools.cua_run_code'), 'ptc-calls.md 须说明 0.4.0-rc.2 tools.cua_run_code 形态')
+  assert.ok(ptcCalls.includes('0.4.1-alpha.1') && ptcCalls.includes('0.4.0-rc.2'), 'ptc-calls.md 须写清 CUA 分代')
+  assert.ok(ptcCalls.includes('静态扫描'), 'ptc-calls.md 须保留写守卫扫描说明')
+  assert.ok(!/workflow.*虽启用/.test(ptcCalls), 'ptc-calls.md 不得再写 lead-cordis 启用 workflow')
 
   const memberModels = await readFile(resolve(repoRoot, 'skills/lead-mode/references/member-models.md'), 'utf8')
   assert.ok(memberModels.includes('defaultModel'), 'member-models.md 须说明 defaultModel')
   assert.ok(memberModels.includes('实时读取'), 'member-models.md 须说明实时读取设置')
+  assert.ok(memberModels.includes('allowParentModel'), 'member-models.md 须说明 0.4.1 allowParentModel')
+  assert.ok(memberModels.includes('与父 Agent 相同'), 'member-models.md 须说明设置页「与父 Agent 相同」')
+  assert.ok(memberModels.includes('按提供方分组'), 'member-models.md 须说明按提供方分组')
+  assert.ok(memberModels.includes('默认项锁定'), 'member-models.md 须说明默认项锁定')
+  assert.ok(memberModels.includes('INVALID_MODEL_SELECTION_SETTINGS'), 'member-models.md 须保留空列表报错语义')
+  assert.ok(memberModels.includes('0.4.1-alpha.1'), 'member-models.md 须标注 0.4.1 新特性')
 
   const { body } = await readSkillBody()
   assert.ok(body.includes('{ running, limit, agents }'), 'SKILL.md 须说明 list_agents 返回 { running, limit, agents }')
   assert.ok(body.includes('enter_worktree'), 'SKILL.md 须说明可选的 enter_worktree 隔离')
+  assert.ok(body.includes('tools.cua'), 'SKILL.md 须区分 0.4.1 raw tools.cua')
+  assert.ok(body.includes('tools.cua_run_code'), 'SKILL.md 须保留 0.4.0-rc.2 tools.cua_run_code 形态')
+  assert.ok(body.includes('lead-cordis` / `lead-ptc') || body.includes('lead-ptc` / `lead-cordis`'), 'SKILL.md 须保留两预置说明')
+  assert.ok(body.includes('official `ptc` / `standard`') || body.includes('官方 `ptc` / `standard`'), 'SKILL.md 须写明成员预置指向 ptc / standard')
+  assert.ok(body.includes('allowParentModel'), 'SKILL.md 须提到 0.4.1 allowParentModel')
+  assert.ok(!body.includes('官方 `ptc` / `cordis`'), 'SKILL.md 不得再写成员指向官方 cordis')
+  assert.ok(!body.includes('CUA 默认开启后'), 'SKILL.md 不得再写 0.3 时代的 CUA 默认开启口径')
+
+  const toolSignatures = await readFile(resolve(repoRoot, 'skills/lead-mode/references/tool-signatures.md'), 'utf8')
+  assert.ok(toolSignatures.includes('0.4.1-alpha.1') && toolSignatures.includes('0.4.0-rc.2'), 'tool-signatures.md 须列 0.4 双宿主')
+  assert.ok(toolSignatures.includes('allowParentModel'), 'tool-signatures.md 须提到 allowParentModel')
+  assert.ok(toolSignatures.includes('tools.cua'), 'tool-signatures.md 须说明 raw tools.cua')
+  assert.ok(toolSignatures.includes('不在 Lead 写守卫静态扫描面'), 'tool-signatures.md 须写明 raw cua 不在静态扫描面')
+
+  const oldGen = await readFile(resolve(repoRoot, 'skills/lead-mode/references/old-gen.md'), 'utf8')
+  assert.ok(oldGen.includes('历史兼容参考') && oldGen.includes('0.6.0'), 'old-gen.md 须标注历史兼容、不宣称支持老宿主')
 
   const digest = await readFile(resolve(repoRoot, 'skills/team-digest/SKILL.md'), 'utf8')
   assert.ok(digest.includes('{ running, limit, agents }'), 'team-digest 须同步 list_agents 容量结构')
@@ -1874,7 +1973,7 @@ test('合流集成：Lead 根会话挂载 7 个 scoped 工具、/decide、tools.
     )
     assert.ok(
       existingLeadRoot._registerCalls.every((args) => args.length === 1),
-      'scopedTools.register 严禁传入 0.2.3 已移除的 { when } 第二参数',
+      'scopedTools.register 严禁传入旧版已移除的 { when } 第二参数',
     )
     assert.equal(officialRoot._registerCalls.length, 0, '官方 ptc 预置不注册 Lead 工具')
     assert.equal(subagentUnderLead._registerCalls.length, 0, '子代理不注册 Lead 工具')
@@ -1930,6 +2029,11 @@ test('合流集成：Lead 根会话挂载 7 个 scoped 工具、/decide、tools.
       }),
       undefined,
       'Lead 根 cua_run_code 写 .scratch/ 台账必须放行',
+    )
+    assert.equal(
+      writeGuard({ name: 'cua', agent: existingLeadRoot, arguments: { action: 'screenshot' } }),
+      undefined,
+      '0.4.1 raw cua 动作工具没有 JS 写盘载荷，不在静态扫描面',
     )
     assert.equal(
       writeGuard({ name: 'write', agent: existingLeadRoot, arguments: { file_path: '.scratch/e1/anchor.md' } }),
@@ -2158,4 +2262,134 @@ test('skills/ 体量护栏与 writing-for-agents-cn 硬门槛零命中', async (
       `${relPath} 命中 writing-for-agents-cn 硬门槛词：${match?.[0]}`,
     )
   }
+})
+
+// ---------------------------------------------------------------------------
+// 0.6.0 DSH 0.4 双宿主迁移文档契约：
+// 版本与范围、29/28 行基线、CUA 分代、broken 自检、旧代际历史标注、真实验证口径与测试计数锁。
+// ---------------------------------------------------------------------------
+
+test('0.6.0 文档与技能契约同步落盘（双宿主范围、29/28 行、CUA 分代、broken 与历史标注）', async () => {
+  const readmeEn = await readFile(resolve(repoRoot, 'README.md'), 'utf8')
+  const readmeZh = await readFile(resolve(repoRoot, 'README.zh-CN.md'), 'utf8')
+  const usageZh = await readFile(resolve(repoRoot, 'docs/usage.md'), 'utf8')
+  const usageEn = await readFile(resolve(repoRoot, 'docs/en/usage.md'), 'utf8')
+  const designZh = await readFile(resolve(repoRoot, 'docs/design.md'), 'utf8')
+  const designEn = await readFile(resolve(repoRoot, 'docs/en/design.md'), 'utf8')
+  const whyZh = await readFile(resolve(repoRoot, 'docs/why.md'), 'utf8')
+  const whyEn = await readFile(resolve(repoRoot, 'docs/en/why.md'), 'utf8')
+  const teamsZh = await readFile(resolve(repoRoot, 'docs/agent-teams.md'), 'utf8')
+  const teamsEn = await readFile(resolve(repoRoot, 'docs/en/agent-teams.md'), 'utf8')
+  const devZh = await readFile(resolve(repoRoot, 'docs/development.md'), 'utf8')
+  const devEn = await readFile(resolve(repoRoot, 'docs/en/development.md'), 'utf8')
+  const changelog = await readFile(resolve(repoRoot, 'CHANGELOG.md'), 'utf8')
+  const glossary = await readFile(resolve(repoRoot, 'GLOSSARY.md'), 'utf8')
+  const { body: skillBody } = await readSkillBody()
+
+  for (const [label, text] of [['README.md', readmeEn], ['README.zh-CN.md', readmeZh]]) {
+    assert.ok(text.includes('Current release: `0.6.0`') || text.includes('当前版本 `0.6.0`'), `${label} 当前版本须写 0.6.0`)
+    assert.ok(text.includes('^0.4.0-rc.2 || ^0.4.1-alpha.1'), `${label} 须写新宿主范围`)
+    assert.ok(text.includes('0.4.0-rc.2 || 0.4.1-alpha.1'), `${label} 须写 dshTarget/目标宿主`)
+    assert.ok(text.includes('| 29 |') || text.includes('29 行') || text.includes('29 |'), `${label} 须写 lead-ptc 29 行`)
+    assert.ok(text.includes('28'), `${label} 须写 lead-cordis 28 行`)
+    assert.ok(text.includes('tools.cua'), `${label} 须写 0.4.1 raw tools.cua`)
+    assert.ok(text.includes('allowParentModel'), `${label} 须写 0.4.1 allowParentModel`)
+    assert.ok(text.includes('加载失败'), `${label} 须写 /lead-mode broken 输出`)
+    assert.ok(/历史|Historical/.test(text), `${label} 须把旧宿主标为历史`)
+    assert.ok(!text.includes('~0.2.2-rc.5'), `${label} 不得再写旧引擎范围`)
+    assert.ok(!text.includes('0.3.0-rc.5'), `${label} 不得再写旧实测基线`)
+    assert.ok(!text.includes('466'), `${label} 须把常驻指令字数改为 465`)
+    assert.ok(text.includes('465'), `${label} 须写常驻指令 465 字`)
+    assert.ok(text.includes('tests-96%20passing'), `${label} tests 徽章须是最终 96 条`)
+    assert.ok(!text.includes('tests-90%20passing'), `${label} 不得保留旧 90 条徽章`)
+  }
+  assert.ok(
+    readmeEn.includes('both targets `0.4.0-rc.2 || 0.4.1-alpha.1` were verified in isolated `DSH_HOME`'),
+    'README.md 须写两个目标已在隔离 DSH_HOME 验证',
+  )
+  assert.ok(
+    readmeZh.includes('两个目标均已在隔离 `DSH_HOME` 实测通过'),
+    'README.zh-CN.md 须写两个目标已在隔离 DSH_HOME 实测通过',
+  )
+
+  for (const [label, text] of [['docs/usage.md', usageZh], ['docs/en/usage.md', usageEn]]) {
+    assert.ok(text.includes('0.6.0'), `${label} 须写当前版本 0.6.0`)
+    assert.ok(text.includes('^0.4.0-rc.2 || ^0.4.1-alpha.1'), `${label} 须写引擎/peer 新范围`)
+    assert.ok(text.includes('0.4.0-rc.2 || 0.4.1-alpha.1'), `${label} 须写 dshTarget 新值`)
+    assert.ok(text.includes('29') && text.includes('28'), `${label} 须写 29/28 行基线`)
+    assert.ok(text.includes('tools.cua') && text.includes('cua_run_code'), `${label} 须写 CUA 分代`)
+    assert.ok(text.includes('allowParentModel'), `${label} 须写 allowParentModel`)
+    assert.ok(text.includes('加载失败') || text.includes('failed to load'), `${label} 须写 /lead-mode broken`)
+    assert.ok(/历史资料|Historical appendix/.test(text), `${label} 旧宿主章节须标注历史`)
+    assert.ok(!text.includes('~0.2.2-rc.5'), `${label} 不得再写旧引擎范围`)
+    assert.ok(!text.includes('0.3.0-rc.5'), `${label} 不得再写旧实测基线`)
+  }
+  assert.ok(usageZh.includes('均已在隔离 `DSH_HOME` 实测通过'), 'docs/usage.md 须写两个目标实测通过')
+  assert.ok(usageEn.includes('verified in isolated `DSH_HOME`'), 'docs/en/usage.md 须写两个目标已验证')
+
+  for (const [label, text] of [['docs/design.md', designZh], ['docs/en/design.md', designEn]]) {
+    assert.ok(text.includes('29') && text.includes('28'), `${label} 须写 29/28 行基线`)
+    assert.ok(text.includes('tools.cua') && text.includes('cua_run_code'), `${label} 须写 CUA 分代与扫描面`)
+    assert.ok(text.includes('allowParentModel'), `${label} 须知会 allowParentModel`)
+    assert.ok(!text.includes('26（24') && !text.includes('26 (24'), `${label} 不得再写 26 行旧基线`)
+    assert.ok(!text.includes('24 baseline rows') && !text.includes('24 基线行'), `${label} 不得再写 24 基线行`)
+    assert.ok(!text.includes('23 行') && !text.includes('| 23 |'), `${label} 不得再写 23 行旧基线`)
+    assert.ok(!text.includes('0.3.0-rc.5') && !text.includes('0.3.0-rc.2'), `${label} 不得再写旧实测基线`)
+    assert.ok(!/CUA 默认开启|default-on CUA/.test(text), `${label} 不得再写 CUA 默认开启旧口径`)
+  }
+
+  for (const [label, text] of [['docs/why.md', whyZh], ['docs/en/why.md', whyEn]]) {
+    assert.ok(text.includes('^0.4.0-rc.2 || ^0.4.1-alpha.1'), `${label} 须写新引擎范围`)
+    assert.ok(text.includes('29') && text.includes('28'), `${label} 须写 29/28 行基线`)
+    assert.ok(text.includes('tools.cua'), `${label} 须写 raw tools.cua 与扫描取舍`)
+    assert.ok(/历史资料|Historical appendix/.test(text), `${label} 老宿主章节须标注历史`)
+    assert.ok(!text.includes('~0.2.2-rc.5'), `${label} 不得再写旧引擎范围`)
+    assert.ok(!text.includes('24 基线行') && !text.includes('24 baseline rows'), `${label} 不得再写 24 基线行`)
+    assert.ok(!text.includes('26 行') && !text.includes('23 行'), `${label} 不得再写 26/23 行旧基线`)
+  }
+
+  for (const [label, text] of [['docs/agent-teams.md', teamsZh], ['docs/en/agent-teams.md', teamsEn]]) {
+    assert.ok(text.includes('^0.4.0-rc.2 || ^0.4.1-alpha.1'), `${label} 须写新宿主范围`)
+    assert.ok(text.includes('tools.cua') && text.includes('cua_run_code'), `${label} 须写 CUA 分代`)
+    assert.ok(/历史/.test(text) || /historical/.test(text), `${label} 老一代章节须标注历史`)
+    assert.ok(!text.includes('~0.2.2-rc.5'), `${label} 不得再写旧引擎范围`)
+    assert.ok(!text.includes('0.3.0-rc.3'), `${label} 不得再写 CUA 0.3 默认开启口径`)
+  }
+
+  for (const [label, text] of [['docs/development.md', devZh], ['docs/en/development.md', devEn]]) {
+    assert.ok(text.includes('96'), `${label} 须写最终 96 条测试`)
+    assert.ok(text.includes('0.4.1'), `${label} 须写 fixtures 为 0.4.1 官方预置`)
+    assert.ok(!text.includes('90 条') && !text.includes('90 tests'), `${label} 不得保留旧 90 条计数`)
+  }
+
+  assert.ok(changelog.startsWith('# Changelog\n\n## 0.6.0\n'), 'CHANGELOG 顶部须新增 0.6.0 一节')
+  for (const token of ['0.4.0-rc.2', '0.4.1-alpha.1', '^0.4.0-rc.2 || ^0.4.1-alpha.1', 'broken', '96 条', '29', '28']) {
+    assert.ok(changelog.includes(token), `CHANGELOG 0.6.0 须包含 ${token}`)
+  }
+  const changelog060 = changelog.slice(changelog.indexOf('## 0.6.0'), changelog.indexOf('## 0.5.0'))
+  for (const token of [
+    '独立验收已在隔离 `DSH_HOME` 的真实 **0.4.0-rc.2** 上确认',
+    '0.4.1-alpha.1',
+    '--dump-config',
+    'TRANSPORT',
+    'sdk-preset',
+    '未执行',
+  ]) {
+    assert.ok(changelog060.includes(token), `CHANGELOG 0.6.0 验证段须包含 ${token}`)
+  }
+  assert.ok(!changelog060.includes('由验收环节另核'), 'CHANGELOG 0.6.0 不得再写待验收')
+  assert.ok(!changelog060.includes('不写成真实宿主已测'), 'CHANGELOG 0.6.0 不得保留旧未验证口径')
+
+  for (const term of ['预置加载失败（broken）', 'lead-ptc / lead-cordis', 'PTC（programmatic tool calling）']) {
+    assert.ok(glossary.includes(term), `GLOSSARY.md 须更新 ${term}`)
+  }
+  assert.ok(glossary.includes('allowParentModel'), 'GLOSSARY.md 同模型专家词条须同步 allowParentModel')
+  assert.ok(glossary.includes('tools.cua'), 'GLOSSARY.md 须写 tools.cua 分代')
+
+  assert.ok(skillBody.includes('tools.cua'), 'SKILL.md 须写 raw tools.cua')
+  assert.ok(skillBody.includes('allowParentModel'), 'SKILL.md 须写 allowParentModel')
+  assert.ok(skillBody.includes('standard'), 'SKILL.md 须写成员预置 standard')
+
+  const plugin = await loadPlugin()
+  assert.equal(plugin.LEAD_ROLE_SECTION.trim().length, 465, 'LEAD_ROLE_SECTION 保持 465 字不改')
 })

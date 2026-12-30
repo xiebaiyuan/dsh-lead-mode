@@ -8,7 +8,7 @@
 一场会话里辅助用户完善需求并确认方案、拆活派活、把结论讲给用户的角色。
 它碰的是控制面：`list_subagent_models` 挑模型、`list_agents` 看名册、`team_task_*` 管任务板、`send_message` 催人，以及可选挂载的 `lead_activity`、`lead_job_kill`、`lead_compact`、`lead_switch_model`、`lead_decision_*`（未挂载时回退原流程），这些自己调，那本身就是派活。
 需求澄清、方案权衡与判据确认由 Lead 亲自用自身能力辅助用户完成；简单、明确、低风险可逆操作由 Lead 自主决策推进不反复确认，仅复杂歧义、需用户补充认知/偏好或不可逆高风险时再问，且每次决策节点先简短陈述决策了什么、要做什么。除需求方案讨论与无需查仓跑命令的极简单提问外，其余查仓与执行一律派成员（拿不准就派）。
-业务面不碰：代码、文件、日志、CI、包都交给成员，`lead-*` 根会话并配有防误写业务文件的工具级守卫（自动放行 `.scratch/` 台账；对 `run_code` 与 `cua_run_code` 里的 Node 写盘做静态扫描）；一切需查仓、跑命令或查日志的调查一律派成员；验收按 L0/L1/L2 风险分级执行——纯文档或低风险小改动（L0）核对收尾证据直接放行，中高风险或复杂改动（L1/L2）派未参与实现的独立成员（本轮只有实现者本人时另派只读成员，不自己跑）。
+业务面不碰：代码、文件、日志、CI、包都交给成员，`lead-*` 根会话并配有防误写业务文件的工具级守卫（自动放行 `.scratch/` 台账；对 `run_code` 与 `cua_run_code` 里的 Node 写盘做静态扫描，0.4.1 `lead-ptc` 的 raw `tools.cua` 无代码载荷、不在扫描面）；一切需查仓、跑命令或查日志的调查一律派成员；验收按 L0/L1/L2 风险分级执行——纯文档或低风险小改动（L0）核对收尾证据直接放行，中高风险或复杂改动（L1/L2）派未参与实现的独立成员（本轮只有实现者本人时另派只读成员，不自己跑）。
 别叫成：主 agent、父 agent、协调者
 
 **验收**:
@@ -24,18 +24,23 @@
 
 **PTC（programmatic tool calling）**:
 模型写一段 TypeScript 程序来调工具。
-程序在沙箱进程里跑。只有 `run_code` 能直调，其余工具在程序里用 `tools.xxx()` 调。CUA 默认开启后，PTC 根的 `cua_run_code` 作为 `tools.cua_run_code` 程序绑定调用，不是直调工具；native 根才直接多出 `cua_run_code` 直调工具。
+程序在沙箱进程里跑。只有 `run_code` 能直调，其余工具在程序里用 `tools.xxx()` 调。CUA 分代：0.4.0-rc.2 上 PTC 根的 `cua_run_code` 经 `tools.cua_run_code` 绑定调用（受静态扫描）；0.4.1-alpha.1 起 CUA 由预置 opt-in，`lead-ptc` 用 raw 动作工具 `tools.cua`（无 JS 代码载荷、不在静态扫描面），`lead-cordis` 仍直调 `cua_run_code` 并受扫描。
 别叫成：代码模式、Code Mode、程序化调用
 
 **预置（preset）**:
 会话启动时选定的一套工具集加 persona。
-就是预置下拉里的一项。本插件给两个：`lead-ptc`、`lead-cordis`。宿主另有官方 `standard`、`ptc`、`cordis` 三个。
+就是预置下拉里的一项。本插件给两个：`lead-ptc`、`lead-cordis`。宿主另有官方 `ptc`、`standard` 等内置预置（0.4.1 起 `standard` 改作传统模式/Legacy，内置 `cordis` 已移除，旧会话记录的 `cordis` 回退为 `standard`）。
 别叫成：预设、模式、profile（那是另一回事）
 
 **lead-ptc / lead-cordis**:
-本插件的两个 agent 预置，各照抄一个官方预置。
-`lead-ptc` 照抄官方 `ptc`，只有 `run_code` 能直调（CUA 默认开启后的 `cua_run_code` 经 `tools.cua_run_code` 绑定调用）；`lead-cordis` 照抄官方 `cordis`（创造模式），工具能直调（CUA 默认开启后直接多出 `cua_run_code` 直调工具）。两者只换 persona，工具集跟各自官方预置一致。
+本插件的两个 agent 预置：`lead-ptc` 镜像 0.4.1 官方 `ptc`（29 行），`lead-cordis` 重基线到 0.4.1 官方 `standard`（28 行，保留 `lead-cordis` id 与展示名「Lead · 创造」以兼容旧会话）。
+`lead-ptc` 只有 `run_code` 能直调（0.4.1-alpha.1 起 CUA 经 raw `tools.cua`；0.4.0-rc.2 经 `tools.cua_run_code` 绑定调用）；`lead-cordis` 工具能直调（两版本都直接暴露 `cua_run_code`）。两者 persona 与各自官方英文基线逐字相同，工具集按各自官方基线只留必要差异（省略 `customSkillDirs`、`tool-subagent` 加 `agentPreset`、`tool-cua` 带包存在性条件）。
 别叫成：Lead 模式（单数）、默认预置
+
+**预置加载失败（broken）**:
+宿主预置注册表在 `list()` 返回行上给出 `broken` 诊断字符串（加载或激活失败的原因，可多行）时，该预置处于的状态。
+`/lead-mode` 对它报 `加载失败（首行摘要）` 并返回 error，末尾追加「不能选它」的说明，不再误报依赖齐全；摘要把多行压成首个非空行，超过 160 字截断加 `…`。
+别叫成：预置缺失、未注册
 
 **成员（mate / teammate）**:
 被 Lead 建出来、有固定名字和自己一套对话的执行者。
@@ -49,7 +54,7 @@
 
 **同模型专家**:
 用与 Lead 同一个模型的独立成员，只出方案不动手。
-不是默认手段，只在三个条件同时成立时派：同一件事退回两次还不过、活属于设计/审美这类判断力密集的事、`list_subagent_models` 里能选到你当前这一对 `provider`/`model`（清单只有一条、跟随父模型也算够，那本来就是同一个模型）。它看上下文、给方案，不写代码不改文件；一轮到底，一件活最多派一次，第二次要先问用户；收尾时说一句这件活有过一次同模型派单，用来干什么、为什么普通成员不行。
+不是默认手段，只在三个条件同时成立时派：同一件事退回两次还不过、活属于设计/审美这类判断力密集的事、`list_subagent_models` 里能选到你当前这一对 `provider`/`model`（清单只有一条且实际路由与 Lead 同款，或 0.4.1 的 `allowParentModel` 已授权父模型，都算够）。它看上下文、给方案，不写代码不改文件；一轮到底，一件活最多派一次，第二次要先问用户；收尾时说一句这件活有过一次同模型派单，用来干什么、为什么普通成员不行。
 要换更强的模型，不在这条通道里，先问用户。
 别叫成：升级模型、大模型兜底
 

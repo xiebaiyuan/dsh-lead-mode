@@ -1,12 +1,12 @@
 # PTC 下的调用形状
 
-仅 PTC 会话读取；native 会话直调工具，跳过本文件。
+仅 PTC 会话读取；native 会话直调工具，跳过本文件。`0.6.0` 只支持 DSH `0.4.0-rc.2` 与 `0.4.1-alpha.1`。
 
 ## 预置
 
-本插件提供两个预置：`lead-ptc` 走 PTC（对应官方 `ptc`），`lead-cordis` 走创造模式（对应官方 `cordis`，工具可直调）。判别规则见主文件 §2.1，本文件只说明 PTC 调用方式。
+本插件提供两个预置：`lead-ptc` 走 PTC（镜像 0.4.1 官方 `ptc`，29 行），`lead-cordis` 重基线到 0.4.1 官方 `standard`（28 行，工具可直调；保留 `lead-cordis` id 与展示名「Lead · 创造」，旧官方 `cordis` 已移除）。判别规则见主文件 §2.1，本文件只说明 PTC 调用方式。
 
-## scoped-repl 执行规范（0.2.3+ 默认）
+## scoped-repl 执行规范（0.2.3+ 默认，0.4.x 仍适用）
 
 DSH `0.2.3` 起，Node PTC 默认以 `persistent-in-memory` 下的 **`scoped-repl`** 模式运行：
 
@@ -42,6 +42,12 @@ run_code({
 
 `subagent` 调用立即返回名称，不等成员完成，可在同一次 `run_code` 中连续派发多个成员。
 
+## CUA 调用（按宿主代际）
+
+- **`0.4.1-alpha.1`（预置 opt-in）**：`lead-ptc` 的条件 `tool-cua` 行用 `exposedTool: cua`，在 `run_code` 内调用 raw 动作工具 `await tools.cua({ ... })`（动作请求，不是 `{ code, description }` 程序；没有 JS 写盘载荷，不在 Lead 写守卫静态扫描面，与不拦 `bash` 同取舍，不得借 CUA 或桌面方式绕过写守卫）。
+- **`0.4.0-rc.2`（提供方自动注册）**：`cua_run_code` 作为 `tools.cua_run_code` 程序绑定，在 `run_code` 内调用 `await tools.cua_run_code({ code, description })`，参数兼容旧探针 `{ program }`；与 `run_code` 同受静态写守卫扫描。
+- `lead-cordis` 在两个版本上都直调 `cua_run_code`（`{ code, description }`），仍受静态扫描，不属于本文件范围。
+
 ## 并发读
 
 `team_task_list`、`team_task_get`、`list_agents` 这几个读工具并发安全，程序内可用 `Promise.all` 并发读取。
@@ -50,4 +56,4 @@ run_code({
 
 禁止在 `run_code` 中调用 `wait_agent`：`wait_agent` 在此完全无效且 `run_code` 单次执行默认 120 秒、上限 600 秒，等待只会耗尽沙箱预算。派完活结束回合，等待成员通知唤醒。
 
-`workflow` 工具在 `lead-ptc` 中已禁用；在 `lead-cordis` 中虽启用，但仅供创造会话自用，不用它替代派活。
+宿主自 0.4.x 起已移除 workflow，本插件两个预置都不再提供 workflow 行，也不再用它替代派活。

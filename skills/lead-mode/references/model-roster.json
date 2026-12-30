@@ -1,6 +1,7 @@
 {
   "$note": "独立模型能力参考配置：随渠道与主力版本迭代直接更新本文件；仅用于对 list_subagent_models() 实返清单做能力归档，实际传参必须逐字抄写实返原文。",
-  "updated": "2026-12-06",
+  "catalogNote": "0.4.1-alpha.1 起 pi-ai 1.12 模型目录有调整（移除部分模型 id、下调部分容量），实际可选项以 list_subagent_models() 实返为准；allowParentModel 授权父模型与默认项锁定不属于匹配规则，见 member-models.md。",
+  "updated": "2026-12-30",
   "matchingRules": {
     "caseInsensitive": true,
     "ignoreProviderPrefix": true,

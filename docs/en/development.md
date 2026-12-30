@@ -9,16 +9,16 @@ package.json                     Package metadata; dsh.bundle.patch → cordis.p
 cordis.patch.yml                 Three inserts: host plugin + lead-ptc + lead-cordis
 lib/                             Host entry & scoped runtime controls (5 zero-dependency ESM modules):
   index.js                         Auto-discover skills/, register /lead-mode & /decide, auto-enable Team, mount tools & prompts
-  guard.js                         Lead root write guard (tools.guard filtered by isLeadRoot, .scratch/ allowlist; statically scans Node fs writes inside run_code / cua_run_code)
+  guard.js                         Lead root write guard (tools.guard filtered by isLeadRoot, .scratch/ allowlist; statically scans Node fs writes inside run_code / cua_run_code, raw cua has no code payload and is not scanned)
   observability.js                 lead_activity & lead_job_kill (subtree-scoped observation & safe job termination)
   lifecycle.js                     lead_compact & lead_switch_model (idle/turn-boundary deferred queues)
   decisions.js                     lead_decision_*, /decide command & lead-mode:decisions prompt context
 locale/                          Plugin manager i18n metadata (zh.json, en.json; shipped in npm tarball)
-skills/lead-mode/SKILL.md        Core Lead method skill (552 lines)
+skills/lead-mode/SKILL.md        Core Lead method skill (357 lines)
 skills/lead-mode/references/     Six on-demand files: ptc-calls, old-gen, member-models, model-roster.json, tool-signatures, long-horizon
-skills/team-digest/SKILL.md      Team wrap-up digest skill (214 lines)
+skills/team-digest/SKILL.md      Team wrap-up digest skill (155 lines)
 dsh-plugin.naming.json           DSH plugin naming manifest (7 lead_* tools, 2 commands, 2 skills)
-test/                            4 zero-dependency test suites, 90 tests (fixtures/ mirrors official presets)
+test/                            4 zero-dependency test suites, 96 tests (fixtures/ mirrors 0.4.1 official presets)
 scripts/                         CI & release helpers (check-patch, validate-names, changelog-section, sync-naming-validator)
 assets/                          Icons (icon.svg shipped in npm), social preview, diagrams, and UI screenshots
 docs/                            Chinese supplemental docs (docs/en/ holds English counterparts; excluded from npm)

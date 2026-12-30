@@ -1,6 +1,6 @@
 # 按活挑成员模型（新一代）
 
-按活挑模型时读；默认继承跳过。
+按活挑模型时读；默认继承跳过。`0.6.0` 支持 DSH `0.4.0-rc.2` 与 `0.4.1-alpha.1`。
 
 ## 两层开关
 
@@ -11,7 +11,14 @@
 | 工具实例 `modelSelection: true` | 插件预置，已开 | 开 | 报 `MODEL_SELECTION_DISABLED` |
 | 宿主设置「子智能体 → 模型选择」 | 用户 | **关** | 只认父路由；其他路由报 `MODEL_ROUTE_NOT_ALLOWED` |
 
-宿主设置路径：设置 → 子智能体 → 模型选择 → 打开「允许 Agent 为子智能体选择模型」，再到「Agent 可选择的模型」中勾选允许组合。`0.2.3+` 起每次派活与 `list_subagent_models` 调用均**实时读取当前设置**，编辑后对当前会话的下一次派活立即生效（不再会话钉死）。
+宿主设置路径：设置 → 子智能体 → 模型选择 → 打开「允许 Agent 为子智能体选择模型」，再到允许列表里勾选组合。`0.4.1-alpha.1` 起该页新增：
+
+- 首行 **「与父 Agent 相同」**（`allowParentModel`）：独立于提供方，跟随调用时父 Agent 的当前模型；它是单独授权，不替代 `allowedModels`。
+- 允许列表按提供方分组（可折叠、全选/全不选，重名显示 provider id）。
+- **默认项锁定**：默认模型始终勾选且不可取消；改变默认模型后，原默认项恢复手动勾选。
+- 旧配置开启模型选择后，需在设置页保存一次，默认项授权才生效；否则显式选择未在 `allowedModels` 里授权的默认模型会被拒（零传参仍走 `defaultModel`）。`0.4.0-rc.2` 没有该字段与界面。
+
+`list_subagent_models` 与 `subagent` 每次调用均**实时读取当前设置**，编辑后对当前会话的下一次派活立即生效（不再会话钉死）。
 
 ## 默认子代理模型（`defaultModel`）
 
@@ -20,20 +27,20 @@
 - 未传 `provider`/`model` 时，若宿主设置了 `defaultModel`，`subagent`（已开 `modelSelection: true`）会**优先使用 `defaultModel` 而非继承 Lead 父模型**；仅当未设置 `defaultModel` 时才继承 Lead 当前路由。
 - `subagent_fork` 未开启 `modelSelection`，仍继承父级路由以复用前缀 KV Cache。
 - **零传参分级编队**：可将 Lead 会话设为 Tier 1 旗舰模型（专注规划与终审），在宿主设置把 `defaultModel` 设为 Tier 2 主力执行模型，常规派活不传模型字段即可自动实现「旗舰 Lead + 主力执行成员」。
+- **`allowParentModel` 语义**（手动改 profile 的 `subagent-model-selection-settings` 时）：写 `true` 会额外授权父模型（有固定默认时同时授权默认模型）；写 `false` 只授权默认模型 + 显式 `allowedModels`；省略则保持旧的显式列表语义（空列表仍报 `INVALID_MODEL_SELECTION_SETTINGS`）。该字段只由用户设置或手动改 profile 决定，插件不自动写。`list_subagent_models` 的工具 schema 与输出结构未变，允许清单可能多出默认模型与父路由。
 
 ## 判能不能挑
 
 调 `list_subagent_models()`：
 
 - 返回多条 = 有其他可选项，按清单挑选。
-- 只返回一条 = 无其他可选项（可能开关未开，或仅勾选父模型一条）。两种情况均不编造其他 id；未传参时按上节规则走 `defaultModel` 或继承父路由。
+- 只返回一条 = 无其他可选项（可能开关未开，或仅授权了默认项/父路由一条）。两种情况均不编造其他 id；不传模型参数时按上节规则走 `defaultModel` 或继承父路由。`0.4.1-alpha.1` 打开设置且固定默认模型或 `allowParentModel` 时，单条可能是默认模型而非父模型，以清单实返为准。
 
-当场核查已授权组合：派一名只读成员读取 `~/.dsh/profiles/<profile>/cordis.patch.yml` 中 `subagent-model-selection-settings` 一节，将 `enabled`、`allowedModels` 与 `defaultModel` 原文带回（设置页点保存会重写该文件）。
+当场核查已授权组合：派一名只读成员读取 `~/.dsh/profiles/<profile>/cordis.patch.yml` 中 `subagent-model-selection-settings` 一节，将 `enabled`、`allowedModels`、`defaultModel` 与（`0.4.1-alpha.1` 起的）`allowParentModel` 原文带回（设置页点保存会重写该文件）。
 
-## 实时生效与老宿主兼容
+## 实时生效
 
-- **当前宿主（`0.2.3-alpha.3+`）**：`list_subagent_models` 与 `subagent` 每次调用实时读取设置，增删勾选后在当前会话下一次派活即生效，无需新开会话。
-- **老版本宿主（`<= 0.2.2-rc.5`）**：在会话开局将授权清单写入会话事件（`subagent/model-selection-policy`），中途修改只对新会话生效，老会话报错原文为 `child LLM route "…" is not allowed for this Session`（未记录策略时尾部另附 `without a recorded model-selection policy, explicit selection is limited to the parent route`）。
+`list_subagent_models` 与 `subagent` 每次调用实时读取当前设置，增删勾选后在当前会话下一次派活即生效，无需新开会话。老版本宿主（`<= 0.2.2-rc.5`）在会话开局把授权清单写入会话事件（`subagent/model-selection-policy`）的做法属于历史，`0.6.0` 不支持老宿主。
 
 ## 怎么挑
 
@@ -47,7 +54,7 @@
 
 其中 MiniMax M4 跨两档路由：既可承担常规代码与前端实现的**主力执行（Tier 2）**，也可承担**前端审美开发**与**方案制定（Tier 1，推理档给 `high`）**；由它实现的代码做异构独立验收时，仍按「不同家族」原则换选其他家族模型。
 
-后续模型换代或主力版本调整时，直接更新 `references/model-roster.json` 即可。
+`0.4.1-alpha.1` 起模型目录随 pi-ai 1.12 有调整（部分模型 id 被移除、部分容量下调），实际可选项一律以 `list_subagent_models()` 实返清单为准；升级宿主后先核对默认模型与清单。后续模型换代或主力版本调整时，直接更新 `references/model-roster.json` 即可。
 
 | 成员角色 | 怎么挑 | 缺档回退 |
 |---|---|---|
@@ -59,6 +66,6 @@
 
 `provider` 与 `model` 成对传入；`reasoning_effort` 在二者均传的前提下使用。三项均逐字复制 `list_subagent_models` 返回原文，大小写与分隔符保持一致。遇到清单里未命中任何已知关键词的自定义渠道名时不瞎猜，先核对描述与推理档支持，仍难判定则保守按 Lead 同级处理或仅派只读查证。
 
-**停滞升级联动与破局回落（见 `references/long-horizon.md`）**：长程任务连续 2 轮主目标判据无增长时，优先调 `list_subagent_models` 从清单中切比现用执行成员更强的模型（如 Opus 等旗舰推理模型或更高推理档）`fresh` 接手卡点跑 1 轮；卡点打通（`N` 增长）后，后续常规实现回落至 Tier 2 执行档；清单仅一条、已是最高档，或切换后仍无增长，则停下请示用户。
+**停滞升级联动与破局回落（见 `references/long-horizon.md`）**：长程任务连续 2 轮主目标判据无增长时，优先调 `list_subagent_models` 从清单中切比现用执行成员更强的模型（如 Opus 等旗舰推理模型或更高推理档）`fresh` 接手卡点跑 1 轮；切强模型前先看实返清单与 `defaultModel`/`allowParentModel`，不要假定父模型在清单内。卡点打通（`N` 增长）后，后续常规实现回落至 Tier 2 执行档；清单仅一条、已是最高档，或切换后仍无增长，则停下请示用户。
 
 先查清单再传参，避免触发预检拒绝导致该次派活浪费（工具启动前会向 LLM 运行时预检 `provider` 和 `model`）。清单无 `list_subagent_models` 工具时，不传任何模型参数。

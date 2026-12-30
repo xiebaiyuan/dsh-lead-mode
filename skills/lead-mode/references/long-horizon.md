@@ -27,7 +27,7 @@
 
 ### 1.2 开局模型编队
 
-启用时开局调一次 `list_subagent_models()`，对照 `references/model-roster.json` 与 `references/member-models.md` 排出「角色 → 实返路由」编队（单条清单全员继承 Lead 同款），并在开局对齐或首轮简报中同步用户。按「两头重、中间快」推进：高风险规划/审美用 Tier 1，主体实现用 Tier 2，只读探路/查证用 Tier 3，终局用异构模型独立验收。
+启用时开局调一次 `list_subagent_models()`，对照 `references/model-roster.json` 与 `references/member-models.md` 排出「角色 → 实返路由」编队（单条清单不传模型参数，走 `defaultModel` 或继承 Lead 同款；先核对实返清单与 `allowParentModel`，不要假定父模型一定在清单内），并在开局对齐或首轮简报中同步用户。按「两头重、中间快」推进：高风险规划/审美用 Tier 1，主体实现用 Tier 2，只读探路/查证用 Tier 3，终局用异构模型独立验收。
 
 完成标准：开工前已判定「启用 / 不启用」；启用时已完成探路定盘，列出波次路线图、`#1..#M` 与开局模型编队，并按确认粒度对齐或起跑。
 
@@ -82,7 +82,7 @@
 
 按以下三步顺序执行，不跳步：
 
-1. **停枝节、查授权模型清单**：停派任何枝节单；调 `list_subagent_models()` 检查是否有比现用成员更强的模型（如 Opus 等旗舰或更高 `reasoning_effort`），参数逐字抄写返回原文（两层开关见 `references/member-models.md`）。
+1. **停枝节、查授权模型清单**：停派任何枝节单；调 `list_subagent_models()` 检查是否有比现用成员更强的模型（如 Opus 等旗舰或更高 `reasoning_effort`），参数逐字抄写返回原文（两层开关见 `references/member-models.md`）；0.4.1 起先看 `allowParentModel`/默认项与实返清单，不要假定父模型可显式选。
 2. **有更强模型 → `fresh` 接手卡点跑 1 轮**：整理交接文档（或带已排死路的窄单），用 `subagent`（`fresh`，不用 `subagent_fork`）切更强模型跑 1 轮并核 `N` 是否增长；一旦卡点打通（`N` 增长），后续常规实现立刻回落主力执行档（见 `references/model-roster.json`）。
 3. **无更强模型，或切后仍无增长 → 停派问用户**：立即停派新单，汇报四项等拍板：① 当前 `N/M` 与卡住的 `#k`；② 已试路径、死路与模型切换情况；③ 2–3 个取舍选项（降范围 / 调判据 / 人工介入 / 在设置页授权更强模型后重试）；④ 当前风险。
 

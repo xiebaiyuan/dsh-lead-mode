@@ -56,7 +56,7 @@
 
 - 同一件事已退回两次仍未通过。
 - 任务属判断力密集的设计、审美或方案类（查证、跑验收、批量改文件不适用）。
-- 模型条件允许：`list_subagent_models` 可选到当前这一对 `provider`/`model`（清单仅一条跟随父模型也算允许）。
+- 模型条件允许：`list_subagent_models` 可选到当前这一对 `provider`/`model`（清单仅一条且实际路由与 Lead 同款也算允许；`0.4.1-alpha.1` 起经 `allowParentModel` 授权父模型同样算）。
 
 与 `references/long-horizon.md` §4 分工：长程任务连续 2 轮主目标判据无增长要切更强执行模型突破卡点时，走 `references/long-horizon.md` 通道；本通道若需超同模型升级，须先问用户。任一条不成立，回到主文件 §10 返工出口。
 

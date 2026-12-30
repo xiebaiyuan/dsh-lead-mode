@@ -1,6 +1,6 @@
 # 老一代：spawn_teammate 的细节（≤ 0.2.2-rc.1）
 
-仅当本会话存在 `spawn_teammate` 时读本文件（宿主 ≤ `0.2.2-rc.1`，依赖官方 profile 包；`0.2.2-rc.5` 与 `0.2.3-alpha.3+` 走新一代 `subagent`，跳过本文件）。工具参数差异见 `references/tool-signatures.md`，状态取值见主文件 §7.3。
+仅当本会话存在 `spawn_teammate` 时读本文件（宿主 ≤ `0.2.2-rc.1`，依赖官方 profile 包；受支持的 0.4.x 宿主走新一代 `subagent`，跳过本文件）。`0.6.0` 只支持 DSH `0.4.0-rc.2` 与 `0.4.1-alpha.1`，本文件仅作历史兼容参考，不向老宿主宣称支持。工具参数差异见 `references/tool-signatures.md`，状态取值见主文件 §7.3。
 
 ## 四条硬约束
 
